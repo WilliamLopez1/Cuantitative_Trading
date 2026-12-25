@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Simulación de trading</title>
+<meta name="claude:search" content="Resumen de una simulación de trading intradía con dinero ficticio: capital, estado del mercado por símbolo, estrategia elegida, aviso de reentrenamiento, alertas y órdenes. Panel de seguimiento para teléfono y ordenador.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eef5f1);--soft:light-dark(#5c5c5c,#a3b5ac);--line:light-dark(#e3e3e3,#1e3529);--data:light-dark(#257de0,#338ced);--band:light-dark(#e9eef5,#12281e);--ok:#00a86b;--vigilar:#fbb315;--reentrenar:#ff9db0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,dl,dd,ul,ol{margin:0;padding:0}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05;font-weight:800;text-wrap:balance}
+h2{font-size:24px;line-height:1.15;font-weight:800;margin-bottom:16px}
+.wrap{max-width:1240px;margin:auto;padding:0 clamp(16px,4vw,40px)}
+nav{display:flex;gap:4px;padding-block:8px;flex-wrap:wrap}
+nav a{min-height:44px;display:flex;align-items:center;padding:0 14px;color:var(--ink);text-decoration:none;font-weight:600}
+nav a[aria-current]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--data);outline-offset:2px}
+.hero{color:#0b0b0b;background:var(--ok)}.hero.vigilar{background:var(--vigilar)}.hero.reentrenar{background:var(--reentrenar)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;padding-block:32px;align-items:end}
+.hero p{margin-top:12px;max-width:60ch}
+.money b{display:block;font-size:clamp(36px,7vw,60px);line-height:1;font-weight:800}
+.note{background:var(--ink);color:var(--bg);font-weight:600}.note .wrap{padding-block:10px}
+section{padding-block:32px;border-top:1px solid var(--line)}section:first-of-type{border:0}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:20px}
+.facts dt,.soft{color:var(--soft);font-size:14px}.facts dd{font-size:24px;font-weight:800}
+svg{display:block;width:100%;height:300px;touch-action:pan-y}svg text{fill:var(--soft);font-size:13px}
+.plot{position:relative}.tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;font-size:14px;white-space:nowrap}
+.tip b{display:block;font-size:16px}.tip[hidden]{display:none}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft);margin-bottom:8px}.key i{display:inline-block;width:18px;height:3px;background:var(--data);vertical-align:middle;margin-right:6px}.key i.b{height:12px;background:var(--band);outline:1px solid var(--line)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.market h3{font-size:30px;line-height:1.1;font-weight:800}
+.check{padding-block:12px}.check div:first-child{display:flex;justify-content:space-between;gap:12px}.check b{font-weight:600}
+.bar{height:10px;background:var(--band);margin-top:18px;position:relative}.bar i{position:absolute;inset:0 auto 0 0;background:var(--data);max-width:100%}
+.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.scale{display:flex;justify-content:space-between;font-size:14px;color:var(--soft);margin-top:6px}
+li{list-style:none;padding:10px 0;border-bottom:1px solid var(--line)}li time{display:block;color:var(--soft);font-size:14px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}th{font-weight:600;color:var(--soft);font-size:14px}th:first-child,td:first-child{text-align:left}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}summary::before{content:"+";width:1.2em}details[open] summary::before{content:"−"}
+.tall{max-height:420px;overflow:auto}
+@media(max-width:760px){.hero .wrap,.two{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}svg{height:240px}table{font-size:14px}}
+</style>
+</head>
+<body>
+<div class="wrap"><nav id="tabs" aria-label="Simulaciones"></nav></div>
+<main id="main"></main>
+<script id="reports" type="application/json">__REPORTS__</script>
+<script>
+{
+const REPORTS=JSON.parse(document.getElementById('reports').textContent);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const usd=(v,d=0)=>new Intl.NumberFormat('es',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:'always'}).format(v)+' USD';
+const num=(v,d=1)=>new Intl.NumberFormat('es',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+const pct=(v,d=1,sign=false)=>(sign&&v>0?'+':'')+num(v*100,d).replace('-','−')+' %';
+const MONTHS=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const day=s=>{const[y,m,d]=s.slice(0,10).split('-');return `${+d} ${MONTHS[m-1]} ${y}`};
+const moment=s=>s.length>10?`${day(s)}, ${s.slice(11,16)} (Nueva York)`:day(s);
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const strategy=n=>!n?'Ninguna, se queda fuera':/^noise/.test(n)?'Momentum':/^selector/.test(n)?'Selector según el mercado':/rever/i.test(n)?'Reversión a la media':n;
+
+const LEVELS={ok:['Todo sigue como se validó','No hace falta reentrenar.'],vigilar:['Conviene vigilar','Hay señales de desgaste, pero no bastan para reentrenar.'],reentrenar:['Conviene reentrenar','La simulación se aleja de lo validado.']};
+const STATUS={accepted:'La estrategia superó la validación.',inconclusive:'Sin ventaja demostrada: no usar con dinero real.',rejected:'Estrategia rechazada en la validación: no usar con dinero real.',example:'Ejemplo sin validar: no usar con dinero real.'};
+const CHECKS={rendimiento:['Resultados diarios','Evidencia acumulada de que se gana menos que en la validación',v=>num(v)],caida:['Caída desde el máximo','La mayor caída del capital en la simulación',v=>pct(v)],datos:['Parecido de los datos','Distancia entre el mercado reciente y el de la validación',v=>num(v,2)]};
+const STATE={ok:'Normal',vigilar:'Vigilar',reentrenar:'Reentrenar','sin datos':'Aún sin datos'};
+
+function check(name,c){
+  const[title,text,f]=CHECKS[name],max=Math.max(c.alarm*1.15,c.value||0);
+  const value=c.value==null?'':f(c.value);
+  return `<div class="check"><div><b>${title}</b><b>${STATE[c.level]}</b></div><p class="soft">${text}${c.detail?`. Mayor cambio: ${esc(c.detail)}`:''}.</p>
+  <div class="bar"><i style="width:${(c.value||0)/max*100}%"></i><u style="left:${c.alarm/max*100}%"></u></div>
+  <div class="scale"><span>${value?'Ahora '+value:'Sin medir'}</span><span>Avisa a partir de ${f(c.alarm)}</span></div></div>`}
+
+function render(r){
+  const last=r.days.at(-1),total=last[1]/r.initial_cash-1,m=r.monitor,res=m.result;
+  const[title,text]=LEVELS[m.level],real=r.data==='real';
+  const drop=res.checks.caida.value,symbols=Object.entries(r.market);
+  document.getElementById('main').innerHTML=`
+<div class="hero ${m.level}"><div class="wrap"><div><h1>${title}</h1><p>${m.reason?esc(cap(m.reason))+'.':text}${m.since&&m.level!=='ok'?` Aviso desde el ${day(m.since)}.`:''} ${STATUS[r.status]}</p></div>
+<div class="money"><b>${usd(last[1])}</b><p>Capital ficticio tras ${r.days.length} sesiones, ${pct(total,1,true)}</p></div></div></div>
+<div class="note"><div class="wrap">${real?`Datos reales de ${esc(r.symbols.join(' y '))} en barras de ${esc(r.interval)}, del ${day(r.days[0][0])} al ${day(last[0])}. Órdenes y dinero ficticios.`:'Datos inventados por ordenador con un cambio de mercado a propósito, para probar que el aviso salta. No dicen nada del mercado real.'}</div></div>
+<div class="wrap">
+<section><h2>Capital frente a lo esperado</h2><div class="key"><span><i></i>Capital simulado</span><span><i class="b"></i>Rango del 90 % según la validación</span></div>
+<div class="plot"><svg id="chart" tabindex="0" role="img" aria-label="Capital por sesión, de ${usd(r.initial_cash)} a ${usd(last[1])}"></svg><div class="tip" id="tip" hidden></div></div>
+<dl class="facts"><div><dt>Última sesión</dt><dd>${pct(last[2],2,true)}</dd></div><div><dt>Mayor caída</dt><dd>${pct(drop)}</dd></div><div><dt>Costos pagados</dt><dd>${usd(r.costs)}</dd></div><div><dt>Comprar y mantener</dt><dd>${pct(r.buy_and_hold,1,true)}</dd></div></dl></section>
+<section><h2>Estado del mercado y estrategia elegida</h2>${symbols.length?`<div class="two">${symbols.map(([s,x])=>`<div class="market"><p class="soft">${esc(s)}, ${moment(x.as_of)}</p><h3>${esc(cap(x.state))}</h3><p><b>Estrategia: ${esc(strategy(x.strategy))}.</b> ${esc(x.reason)}</p></div>`).join('')}</div>
+<details><summary>Últimos cambios</summary><ul>${r.market_changes.map(x=>`<li><time>${moment(x.time)}</time>${esc(x.symbol)}: ${esc(x.state)}. Estrategia: ${esc(strategy(x.strategy))}.</li>`).join('')}</ul></details>`:`<p>Esta simulación usa siempre la misma estrategia: ${esc(strategy(r.strategy))}.</p>`}</section>
+<section class="two"><div><h2>¿Hay que reentrenar?</h2>${Object.entries(res.checks).map(([k,c])=>check(k,c)).join('')}
+<p class="soft">La raya marca el umbral. Está calculado para dar cerca de un ${pct(r.budget,0)} de falsos avisos al año. ${r.detection==null?'En la referencia la estrategia no ganaba dinero, así que no hay una ventaja cuya pérdida se pueda detectar.':`Si la ventaja desapareciera del todo, los controles de resultados y caída avisarían antes de un año en el ${pct(r.detection,0)} de los casos.`}${res.expired?' La validación tiene más de un año de sesiones: conviene renovarla.':''}</p></div>
+<div><h2>Alertas</h2>${r.alerts.length?`<ul class="tall" tabindex="0" aria-label="Alertas">${r.alerts.map(a=>`<li><time>${{info:'Información',warning:'Aviso',critical:'Importante'}[a.level]}, ${moment(a.time)}</time>${esc(a.message)}</li>`).join('')}</ul>`:'<p>Ninguna alerta.</p>'}</div></section>
+<section><h2>Últimas órdenes ficticias</h2>${r.trades.length?`<div class="scroll tall" tabindex="0" aria-label="Órdenes"><table><thead><tr><th>Fecha</th><th>Símbolo</th><th>Acciones</th><th>Precio</th></tr></thead><tbody>${r.trades.map(t=>`<tr><td>${day(t.time)}, ${t.time.slice(11,16)}</td><td>${esc(t.symbol)}</td><td>${(t.qty>0?'+':'−')+Math.abs(t.qty)}</td><td>${num(t.price,2)}</td></tr>`).join('')}</tbody></table></div><p class="soft">Se muestran ${r.trades.length} de ${r.trade_count}. Un signo menos es una venta.</p>`:'<p>Todavía no hay órdenes.</p>'}
+<details><summary>Capital por sesión</summary><div class="scroll tall" tabindex="0" aria-label="Capital por sesión"><table><thead><tr><th>Sesión</th><th>Capital</th><th>Día</th></tr></thead><tbody>${r.days.slice().reverse().map(d=>`<tr><td>${day(d[0])}</td><td>${num(d[1],0)}</td><td>${pct(d[2],2,true)}</td></tr>`).join('')}</tbody></table></div></details>
+<details><summary>Supuestos</summary><ul><li>Capital inicial de ${usd(r.initial_cash)}, repartido a partes iguales entre los símbolos, sin apalancamiento.</li><li>Estrategia: ${esc(strategy(r.strategy))}. Referencia: del ${day(r.validated[0])} al ${day(r.validated[1])}.</li><li>Costos tipo IBKR Pro: comisión, tasas, medio spread y deslizamiento.</li><li>Las órdenes se ejecutan en la apertura de la barra siguiente y todo se cierra cada día.</li><li>«Comprar y mantener» no incluye costos ni dividendos.</li></ul></details></section></div>`;
+  draw(r)}
+
+let observer;
+function draw(r){
+  const svg=document.getElementById('chart'),tip=document.getElementById('tip'),n=r.days.length,k0=r.initial_cash;
+  const lo=r.cone.p5.map(v=>v*k0),hi=r.cone.p95.map(v=>v*k0),eq=r.days.map(d=>d[1]);
+  let x,W,H;
+  const paint=()=>{
+    W=svg.clientWidth;H=svg.clientHeight;const L=52,R=8,T=8,B=26;
+    const min=Math.min(k0,...lo,...eq),max=Math.max(k0,...hi,...eq);
+    const raw=(max-min)/4,mag=10**Math.floor(Math.log10(raw)),step=[1,2,5,10].map(s=>s*mag).find(s=>s>=raw);
+    const a=Math.floor(min/step)*step,b=Math.ceil(max/step)*step;
+    x=i=>L+(W-L-R)*(n>1?i/(n-1):.5);const y=v=>T+(H-T-B)*(1-(v-a)/(b-a));
+    const line=(vs,rev)=>{const p=vs.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`);return(rev?p.reverse():p).join(' ')};
+    let g='';for(let v=a;v<=b+step/2;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${num(v/1000,step<1000?1:0)}K</text>`;
+    const marks=W<600?[0,n-1]:[0,Math.round((n-1)/2),n-1];
+    g+=[...new Set(marks)].map(i=>`<text x="${x(i)}" y="${H-6}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}">${day(r.days[i][0])}</text>`).join('');
+    svg.innerHTML=`<polygon fill="var(--band)" points="${line(hi)} ${line(lo,true)}"/>${g}<polyline fill="none" stroke="var(--data)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${line(eq)}"/><circle cx="${x(n-1)}" cy="${y(eq[n-1])}" r="5" fill="var(--data)" stroke="var(--bg)" stroke-width="2"/><line id="cross" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/>`};
+  let at=n-1;
+  const show=i=>{at=Math.max(0,Math.min(n-1,i));const c=svg.querySelector('#cross');c.setAttribute('x1',x(at));c.setAttribute('x2',x(at));c.setAttribute('visibility','visible');
+    tip.innerHTML=`<b>${usd(eq[at])}</b>${day(r.days[at][0])}, ${pct(r.days[at][2],2,true)}${lo[at]?`<br>Esperado: ${num(lo[at]/1000)}K a ${num(hi[at]/1000)}K`:''}`;tip.hidden=false;
+    tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,x(at)-tip.offsetWidth/2))+'px'};
+  const hide=()=>{tip.hidden=true;svg.querySelector('#cross')?.setAttribute('visibility','hidden')};
+  svg.onpointermove=svg.onpointerdown=e=>show(Math.round((e.clientX-svg.getBoundingClientRect().left-x(0))/(x(n-1)-x(0)||1)*(n-1)));
+  svg.onpointerleave=svg.onblur=hide;svg.onfocus=()=>svg.matches(':focus-visible')&&show(at);
+  svg.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();show(at+d)}};
+  observer?.disconnect();observer=new ResizeObserver(()=>{paint();tip.hidden=true});observer.observe(svg)}
+
+function route(){
+  const r=REPORTS.find(x=>'#'+x.id===location.hash)||REPORTS[0],tabs=document.getElementById('tabs');
+  tabs.hidden=REPORTS.length<2;
+  tabs.innerHTML=REPORTS.length<2?'':REPORTS.map(x=>`<a href="#${esc(x.id)}" ${x===r?'aria-current="page"':''}>${esc(x.title)}</a>`).join('');
+  render(r)}
+addEventListener('hashchange',route);route();
+}
+</script>
+</body>
+</html>
