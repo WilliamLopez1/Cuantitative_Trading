@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cuantitative-trading"
+version = "0.1.0"
+description = "Trading cuantitativo intradía: datos, estrategias y validación"
+requires-python = ">=3.11"
+dependencies = [
+    "exchange-calendars>=4.13",
+    "numpy>=2.0",
+    "pandas>=3.0",
+    "pyarrow>=18",
+    "requests>=2.32",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.9"]
+
+[project.scripts]
+ct-data = "cuantitative_trading.data.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cuantitative_trading"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
