@@ -39,3 +39,10 @@ def test_in_regular_session_excludes_close_and_holidays():
         ["2026-11-25 09:29", "2026-11-25 09:30", "2026-11-26 10:00", "2026-11-27 13:00"]
     ).tz_localize("America/New_York")
     assert in_regular_session(index, table).tolist() == [False, True, False, False]
+
+
+def test_hourly_bars_start_at_the_open_and_end_with_a_half_hour():
+    index = expected_index(sessions("2026-11-25", "2026-11-27"), "60m")
+    times = index.strftime("%d %H:%M").tolist()
+    assert times[0] == "25 09:30" and times[6] == "25 15:30"
+    assert times[7:] == ["27 09:30", "27 10:30", "27 11:30", "27 12:30"]

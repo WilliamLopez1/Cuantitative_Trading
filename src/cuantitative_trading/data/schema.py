@@ -12,8 +12,9 @@ TIMEZONE = "America/New_York"
 COLUMNS = ["open", "high", "low", "close", "volume"]
 PRICE_COLUMNS = COLUMNS[:4]
 
-# Minutos por barra. 4m no está porque no divide los 390 minutos de la sesión.
-INTERVALS = {"1m": 1, "2m": 2, "3m": 3, "5m": 5}
+# Minutos por barra, contados desde la apertura. 4m no está porque no divide los 390 minutos
+# de la sesión. En 60m la última barra es más corta: la de las 15:30 dura media hora.
+INTERVALS = {"1m": 1, "2m": 2, "3m": 3, "5m": 5, "60m": 60}
 
 
 def interval_minutes(interval: str) -> int:
