@@ -13,6 +13,7 @@ dependencies = [
     "pandas>=3.0",
     "pyarrow>=18",
     "requests>=2.32",
+    "scipy>=1.14",
 ]
 
 [project.optional-dependencies]

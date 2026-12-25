@@ -70,3 +70,8 @@ las descarta enteras y deja sus fechas en el informe; nunca se rellenan ni se oc
 | Horarios | Barras fuera de sesión, desalineadas, repetidas o desordenadas | |
 | Ajustes | Salto entre sesiones superior al 30 %, o cierre que difiere más del 1 % del diario | Sesión sin cierre diario, o diferencia mayor del 1 % en un día muy volátil |
 | Valores | Precios no válidos u OHLC incoherente | Volumen cero o movimientos extremos |
+
+## Validación estadística
+
+El módulo `validation` decide si una estrategia se acepta o se descarta. Criterios y límites en
+[docs/validacion.md](docs/validacion.md).
