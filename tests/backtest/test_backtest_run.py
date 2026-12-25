@@ -42,6 +42,19 @@ def test_run_accepts_other_strategies():
     assert len(summary) == 3
 
 
+def test_reserved_period_is_exported_but_not_summarized(tmp_path):
+    random_walk(50, minutes=30).to_parquet(tmp_path / "SPY.parquet")
+    args = ["--bars", str(tmp_path), "--interval", "30m", "--symbols", "SPY"]
+    dates = ["--dev-end", "2024-02-15", "--reserved-end", "2024-02-29"]
+    main([*args, *dates, "--out", str(tmp_path / "o")])
+    dev = pd.read_csv(tmp_path / "o/returns_variants.csv", index_col="date")
+    wide = pd.read_csv(tmp_path / "o/returns_variants_with_reserved.csv", index_col="date")
+    assert dev.index[-1] == "2024-02-15" and wide.index[-1] == "2024-02-29"
+    pd.testing.assert_frame_equal(wide.loc[:"2024-02-15"], dev)
+    summary = pd.read_csv(tmp_path / "o/summary.csv")
+    assert (summary["sessions"] == len(dev)).all()
+
+
 def test_run_is_reproducible_and_matches_validation_format(tmp_path):
     source = tmp_path / "sintetico"
     source.mkdir()

@@ -36,6 +36,11 @@ def split_holdout(bars: pd.DataFrame, fraction: float) -> pd.DataFrame:
     return bars[days <= unique[keep - 1]]
 
 
+def until(bars: pd.DataFrame, last: str) -> pd.DataFrame:
+    """Sesiones hasta la fecha `last` incluida."""
+    return bars[bars.index.normalize() <= pd.Timestamp(last, tz=bars.index.tz)]
+
+
 def common_sessions(
     bars_by_symbol: dict[str, pd.DataFrame],
 ) -> tuple[dict[str, pd.DataFrame], list[str]]:
@@ -133,24 +138,41 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="omite las variantes con VWAP (necesario con datos de Yahoo)",
     )
+    parser.add_argument(
+        "--dev-end",
+        metavar="AAAA-MM-DD",
+        help="última sesión de desarrollo; sustituye a --holdout",
+    )
+    parser.add_argument(
+        "--reserved-end",
+        metavar="AAAA-MM-DD",
+        help="exporta además los rendimientos hasta esta fecha, sin resumirlos ni mostrarlos",
+    )
     args = parser.parse_args(argv)
+    if args.reserved_end and not (args.dev_end and args.dev_end < args.reserved_end):
+        parser.error("--reserved-end exige un --dev-end anterior")
 
     paths = {s: args.bars / f"{s}.parquet" for s in args.symbols}
     loaded = {s: pd.read_parquet(p) for s, p in paths.items()}
     data, dropped = common_sessions(loaded)
     costs, limits = CostModel(), RiskLimits()
+    minutes, reliable = int(args.interval[:-1]), not args.unreliable_volume
+    holdout = args.holdout
+    reserved = None
+    if args.dev_end:
+        holdout = 0.0
+        if args.reserved_end:
+            wide = {s: until(b, args.reserved_end) for s, b in data.items()}
+            reserved, _, _ = run(wide, minutes, costs, limits, args.capital, 0.0, reliable)
+        data = {s: until(b, args.dev_end) for s, b in data.items()}
     variants, references, summary = run(
-        data,
-        int(args.interval[:-1]),
-        costs,
-        limits,
-        args.capital,
-        args.holdout,
-        not args.unreliable_volume,
+        data, minutes, costs, limits, args.capital, holdout, reliable
     )
 
     args.out.mkdir(parents=True, exist_ok=True)
     variants.to_csv(args.out / "returns_variants.csv")
+    if reserved is not None:
+        reserved.to_csv(args.out / "returns_variants_with_reserved.csv")
     references.to_csv(args.out / "returns_reference.csv")
     summary.to_csv(args.out / "summary.csv", index=False)
     manifest = {
@@ -161,7 +183,9 @@ def main(argv: list[str] | None = None) -> None:
         "interval": args.interval,
         "first_session": str(variants.index[0].date()),
         "last_session": str(variants.index[-1].date()),
-        "holdout_fraction": args.holdout,
+        "holdout_fraction": holdout,
+        "dev_end": args.dev_end,
+        "reserved_end": args.reserved_end,
         "sessions_dropped_not_shared": dropped,
         "reliable_volume": not args.unreliable_volume,
         "variants_tested": variants.shape[1],
