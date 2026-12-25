@@ -52,11 +52,12 @@ LIBRARY = {
 }
 
 
-def volatility(changes: np.ndarray) -> np.ndarray:
-    """Desviación diaria exponencial, con la mitad de la de un año como mínimo."""
+def volatility(changes: np.ndarray, per_day: int = 1) -> np.ndarray:
+    """Desviación exponencial por barra, con la mitad de la de un año como mínimo."""
     square = pd.DataFrame(changes).pow(2)
-    fast = square.ewm(span=VOL_SPAN, min_periods=VOL_SPAN).mean()
-    slow = square.rolling(250, min_periods=60).mean()
+    span = VOL_SPAN * per_day
+    fast = square.ewm(span=span, min_periods=span).mean()
+    slow = square.rolling(250 * per_day, min_periods=60 * per_day).mean()
     return np.sqrt(np.fmax(fast, slow / 4)).where(fast.notna()).to_numpy()
 
 

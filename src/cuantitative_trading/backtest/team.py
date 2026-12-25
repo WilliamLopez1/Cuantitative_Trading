@@ -54,6 +54,10 @@ class Universe:
     session: np.ndarray
     roll: np.ndarray
     cost: np.ndarray
+    per_day: int = 1
+    """Barras por sesión."""
+    borrow: np.ndarray | None = None
+    """Lo que paga cada noche una posición corta; en futuros no se paga."""
 
     @property
     def names(self) -> list[tuple[str, str, str]]:
@@ -93,7 +97,7 @@ def simulate(
 ) -> Trades:
     """Todos los vectores. El ruido altera lo que ve la señal, no lo que se gana."""
     changes = u.night + u.session
-    vol = volatility(changes)
+    vol = volatility(changes, u.per_day)
     seen = changes
     if noise:
         shake = np.random.default_rng(seed).standard_normal(changes.shape) * noise * vol
@@ -123,10 +127,13 @@ def simulate(
         np.concatenate(stop),
         np.concatenate(limit),
     )
+    night = spread_out(u.night) * sides
+    if u.borrow is not None:
+        night = night - spread_out(u.borrow) * (sides < 0)
     return settle(
         position,
         size,
-        spread_out(u.night) * sides,
+        night,
         spread_out(u.session) * sides,
         spread_out(np.nan_to_num(u.roll)),
         spread_out(np.nan_to_num(u.cost)) * cost_factor,
@@ -164,7 +171,7 @@ def evidence(u: Universe) -> Evidence:
     )
 
 
-def gate(found: Evidence, before: int) -> np.ndarray:
+def gate(found: Evidence, before: int, min_trades: int = MIN_TRADES) -> np.ndarray:
     """Los filtros de su proceso, solo con operaciones cerradas antes de la sesión dada."""
     bare, count = factors(found.bare, before)
     kept = 1 + KEEP * (bare - 1)
@@ -172,7 +179,7 @@ def gate(found: Evidence, before: int) -> np.ndarray:
     noisy = [factors(t, before)[0] for t in found.noisy]
     real, _ = factors(found.base, before)
     return (
-        (count >= MIN_TRADES)
+        (count >= min_trades)
         & (bare >= MIN_FACTOR)
         & (real > 1)
         & (np.min(near, axis=0) > 1)
@@ -230,7 +237,13 @@ class Portfolio:
 
 
 def run_process(
-    u: Universe, found: Evidence, kelly: bool = True, gates: bool = True, alarm: bool = True
+    u: Universe,
+    found: Evidence,
+    kelly: bool = True,
+    gates: bool = True,
+    alarm: bool = True,
+    first_year: int = FIRST_YEAR,
+    min_trades: int = MIN_TRADES,
 ) -> Portfolio:
     daily = found.base.daily
     years = u.index.year
@@ -238,13 +251,13 @@ def run_process(
     table, off = {}, {}
     rng = np.random.default_rng(7)
     few = np.ones(len(daily))
-    for year in range(FIRST_YEAR, years[-1] + 1):
+    for year in range(first_year, years[-1] + 1):
         rows = np.nonzero(years == year)[0]
         start, end = int(rows[0]), int(rows[-1]) + 1
         if gates:
-            chosen = np.nonzero(gate(found, start))[0]
+            chosen = np.nonzero(gate(found, start, min_trades))[0]
         else:
-            chosen = np.nonzero(factors(found.base, start)[1] >= MIN_TRADES)[0]
+            chosen = np.nonzero(factors(found.base, start)[1] >= min_trades)[0]
         table[year] = pd.Series(dtype=float)
         off[year] = 0
         if not len(chosen):
@@ -261,7 +274,7 @@ def run_process(
                 off[year] += stop < end
     parts = daily * weight
     raw = parts.sum(axis=1)
-    live = years >= FIRST_YEAR
+    live = years >= first_year
     aim = TARGET / np.sqrt(252)
     recent = pd.Series(np.where(live, raw, np.nan)).pow(2).ewm(halflife=60, min_periods=20)
     spread = np.sqrt(recent.mean()).shift().fillna(1.0).to_numpy()
