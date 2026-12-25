@@ -46,3 +46,11 @@ def test_hourly_bars_start_at_the_open_and_end_with_a_half_hour():
     times = index.strftime("%d %H:%M").tolist()
     assert times[0] == "25 09:30" and times[6] == "25 15:30"
     assert times[7:] == ["27 09:30", "27 10:30", "27 11:30", "27 12:30"]
+
+
+def test_market_halt_is_not_a_gap():
+    index = expected_index(sessions("2020-03-09", "2020-03-09"), "1m").strftime("%H:%M")
+    # Suspensión de 09:34:13 a 09:49:13: hubo negociación en los minutos de los extremos.
+    assert len(index) == 390 - 14
+    assert "09:34" in index and "09:35" not in index
+    assert "09:48" not in index and "09:49" in index

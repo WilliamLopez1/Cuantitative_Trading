@@ -28,35 +28,51 @@ objetivo y una frase explicativa, listos para la aplicación.
   porque el de Yahoo no es fiable.
 - **Cierre del hueco de apertura** (1): opera contra huecos mayores que el habitual.
 
-## Resultados con datos reales
+## Resultados con barras de 5 minutos
 
-SPY y QQQ, barras de 60 minutos de Yahoo, 435 sesiones del 2024-01-30 al 2025-10-28, netos de
-costos. Entre corchetes, el intervalo del 95 % del Sharpe, sin corregir por haber probado 16
-combinaciones.
+SPY y QQQ, datos de Alpaca, 2469 sesiones del 2016-01-04 al 2025-10-28, netos de costos. Mismas
+reglas que en la prueba anterior de 60 minutos, salvo que momentum usa la salida por VWAP porque
+el volumen de Alpaca sí es fiable. Entre corchetes, el intervalo del 95 % del Sharpe, sin corregir
+por el número de intentos.
 
 | Estrategia | SPY total | SPY Sharpe | QQQ total | QQQ Sharpe |
 |---|---|---|---|---|
-| Selector (principal, 10 sesiones) | −5,3 % | −1,06 [−2,57; 0,45] | +2,7 % | 0,48 [−0,97; 1,87] |
-| Selector (5 sesiones) | −4,5 % | −1,10 [−2,56; 0,45] | +1,9 % | 0,37 [−1,09; 1,72] |
-| Reversión 1,5 con protección (principal) | −7,5 % | −0,89 [−2,22; 0,75] | −2,8 % | −0,21 [−1,70; 1,32] |
-| Reversión 1,5 sin protección | −11,8 % | −1,15 [−2,29; 0,20] | −10,9 % | −0,79 [−2,00; 0,59] |
-| Reversión 2 con protección | −0,2 % | −0,01 [−1,48; 1,85] | +0,3 % | 0,06 [−1,28; 1,67] |
-| Reversión 2 sin protección | −2,7 % | −0,25 [−1,23; 0,78] | −6,2 % | −0,50 [−1,78; 0,63] |
-| Cierre del hueco | +3,4 % | 0,34 [−0,92; 1,44] | +2,6 % | 0,24 [−1,08; 1,42] |
-| Momentum solo, sin VWAP | −2,0 % | −0,15 [−1,63; 1,24] | +11,7 % | 0,64 [−0,90; 1,70] |
-| Comprar y mantener | +39,9 % | 1,27 [−0,11; 2,83] | +48,1 % | 1,17 [−0,18; 2,65] |
+| Selector (principal, 10 sesiones) | −0,2 % | 0,01 [−0,57; 0,60] | −7,0 % | −0,21 [−0,83; 0,38] |
+| Selector (5 sesiones) | +0,8 % | 0,04 [−0,54; 0,64] | +2,3 % | 0,08 [−0,56; 0,71] |
+| Reversión 1,5 con protección (principal) | −18,5 % * | −1,17 [−1,73; −0,58] | −18,0 % * | −0,73 [−1,32; −0,14] |
+| Reversión 1,5 sin protección | −18,0 % * | −0,96 [−1,50; −0,37] | −18,4 % * | −0,76 [−1,31; −0,18] |
+| Reversión 2 con protección | −19,3 % * | −1,15 [−1,71; −0,56] | −19,2 % * | −0,76 [−1,34; −0,19] |
+| Reversión 2 sin protección | −18,6 % * | −0,89 [−1,43; −0,30] | −19,2 % * | −0,88 [−1,38; −0,29] |
+| Cierre del hueco | −19,0 % * | −0,67 [−1,25; −0,09] | −18,4 % * | −0,49 [−1,11; 0,13] |
+| Momentum solo | +22,8 % | 0,36 [−0,22; 0,91] | +85,8 % | 0,85 [0,33; 1,37] |
+| Comprar y mantener | +242 % | 0,78 [0,20; 1,44] | +478 % | 0,91 [0,34; 1,53] |
 
-**Conclusión: ninguna estrategia intradía demuestra ventaja**; todos los intervalos incluyen el
-cero y ninguna supera a comprar y mantener. **El detector tampoco demuestra que anticipe la
-hora siguiente:** en `states.csv`, la continuación tras `tendencia` y tras `lateral` no se
-distingue de cero en ningún símbolo. En series sintéticas con tendencia o reversión fuerte sí
-las reconoce, así que el resultado apunta a que esa señal es débil o inexistente en barras de
-60 minutos, no a un fallo del cálculo. No se han ajustado parámetros tras ver esto.
+\* Se detuvo para siempre entre 2017 y 2020 al alcanzar el límite de caída del 20 %. Repetidas
+sin ese límite, solo como comprobación, las diez combinaciones de reversión pierden igualmente:
+entre −11 % y −76 %. Sin ningún costo, nueve de las diez también pierden.
+
+**Conclusiones**
+
+- **Reversión a la media: descartada** en estas formas. No la hunden solo los costos.
+- **Selector: descartado.** Rinde menos que usar momentum siempre.
+- **El detector no distingue lo que debería.** Tras `tendencia` los movimientos no continúan más
+  que en otros estados (`states.csv`). Momentum gana en casi todos los estados, y su mayor ganancia
+  media por barra aparece en `turbulento`, donde el selector no opera. Esto se vio después de la
+  prueba: es una hipótesis, no un resultado.
+- **Momentum en QQQ es lo único prometedor**, pero no supera la validación: con 32 intentos
+  declarados, su Sharpe deflactado es 0,107 y se exige 0,95. Además depende de los costos: +85,8 %
+  con los estimados, +20,8 % con el doble y −17,7 % con el triple.
+
+El módulo de validación descarta el conjunto y el periodo reservado sigue sin abrirse.
+
+## Prueba anterior con barras de 60 minutos
+
+435 sesiones de Yahoo, del 2024-01-30 al 2025-10-28, momentum sin VWAP. Ninguna combinación mostró
+ventaja: selector principal −5,3 % en SPY y +2,7 % en QQQ; reversión principal −7,5 % y −2,8 %. Sus
+16 combinaciones cuentan como intentos en la validación.
 
 ## Límites
 
-- Barras de 60 minutos: se decide como mucho 6 veces por sesión. Las reglas están pensadas para
-  5 minutos, y con esa resolución Yahoo solo ofrece unas 38 sesiones.
 - El periodo desde el 2025-10-29 está reservado y no se ha evaluado.
 - Los umbrales (1, 0,5 y 1,75) y no operar en `turbulento` son elecciones a priori, sin probar
   alternativas.
@@ -65,9 +81,9 @@ las reconoce, así que el resultado apunta a que esa señal es débil o inexiste
 ## Reproducir
 
 ```bash
-python -m cuantitative_trading.regime.run \
-    --bars /mnt/project-files/data/bars/yahoo/60m --interval 60m --out results/regimen
+python -m cuantitative_trading.regime.run --vwap \
+    --bars /mnt/project-files/data/bars/alpaca/5m --interval 5m --out results/regimen-5m
 ```
 
-Las barras se bajaron con `range=730d` de Yahoo, que da 720 sesiones completas; `ct-data` pide
-por fechas y obtiene unas 494. `manifest.json` guarda la huella de los archivos usados.
+Con datos de Yahoo hay que quitar `--vwap`, porque su volumen no es fiable. `manifest.json` guarda la
+huella de los archivos usados.

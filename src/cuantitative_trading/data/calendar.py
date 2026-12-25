@@ -9,6 +9,15 @@ from cuantitative_trading.data.schema import TIMEZONE, interval_minutes
 
 FIRST_DATE = "2010-01-01"
 
+# Suspensiones de todo el mercado (circuit breakers) desde 2016, en hora de Nueva York.
+# Fuente: tradersmagazine.com, "MWCB: Observations After a Halt".
+MARKET_HALTS = [
+    ("2020-03-09 09:34:13", "2020-03-09 09:49:13"),
+    ("2020-03-12 09:35:44", "2020-03-12 09:50:44"),
+    ("2020-03-16 09:30:01", "2020-03-16 09:45:01"),
+    ("2020-03-18 12:56:17", "2020-03-18 13:11:17"),
+]
+
 
 @lru_cache(maxsize=1)
 def _calendar() -> xcals.ExchangeCalendar:
@@ -33,7 +42,10 @@ def closed_sessions(start, end, as_of: pd.Timestamp) -> pd.DataFrame:
 
 
 def expected_index(table: pd.DataFrame, interval: str) -> pd.DatetimeIndex:
-    """Inicio de todas las barras que deberían existir en las sesiones dadas."""
+    """Inicio de todas las barras que deberían existir en las sesiones dadas.
+
+    No incluye las barras que caen enteras dentro de una suspensión de todo el mercado.
+    """
     step = pd.Timedelta(minutes=interval_minutes(interval))
     parts = [
         pd.date_range(row.open, row.close, freq=step, inclusive="left").as_unit("ns")
@@ -41,7 +53,12 @@ def expected_index(table: pd.DataFrame, interval: str) -> pd.DatetimeIndex:
     ]
     if not parts:
         return pd.DatetimeIndex([], tz=TIMEZONE, name="timestamp").as_unit("ns")
-    return parts[0].append(parts[1:]).rename("timestamp")
+    index = parts[0].append(parts[1:]).rename("timestamp")
+    for start, end in MARKET_HALTS:
+        halt_start = pd.Timestamp(start, tz=TIMEZONE)
+        halt_end = pd.Timestamp(end, tz=TIMEZONE)
+        index = index[~((index >= halt_start) & (index + step <= halt_end))]
+    return index
 
 
 def in_regular_session(index: pd.DatetimeIndex, table: pd.DataFrame) -> pd.Series:

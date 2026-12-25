@@ -11,8 +11,8 @@ from ..strategies.momentum import NoiseAreaMomentum
 from .detector import MarketState, RegimeDetector
 
 
-def default_momentum(bar_minutes: int) -> NoiseAreaMomentum:
-    return NoiseAreaMomentum(bar_minutes, vwap_stop=False, check_minutes=max(30, bar_minutes))
+def default_momentum(bar_minutes: int, vwap: bool = False) -> NoiseAreaMomentum:
+    return NoiseAreaMomentum(bar_minutes, vwap_stop=vwap, check_minutes=max(30, bar_minutes))
 
 
 class RegimeSelector(Strategy):
@@ -85,9 +85,13 @@ def _reason(state: MarketState, known: bool, volatility: float) -> str:
     return "No hay una señal clara de tendencia ni de lateral: no se opera."
 
 
-def selector_variants(bar_minutes: int) -> list[RegimeSelector]:
+def selector_variants(bar_minutes: int, vwap: bool = False) -> list[RegimeSelector]:
     """Variantes fijadas ANTES de ver resultados. La primera es la principal."""
     return [
-        RegimeSelector(bar_minutes, RegimeDetector(bar_minutes, window=window))
+        RegimeSelector(
+            bar_minutes,
+            RegimeDetector(bar_minutes, window=window),
+            momentum=default_momentum(bar_minutes, vwap),
+        )
         for window in (10, 5)
     ]

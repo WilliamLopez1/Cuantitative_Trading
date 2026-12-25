@@ -39,7 +39,8 @@ comprar y mantener (`buy_and_hold`, sin dividendos, por lo que subestima su rend
 - La señal usa barras cerradas y se ejecuta en la apertura de la barra siguiente.
 - El tamaño se calcula con el último cierre conocido, no con el precio de ejecución.
 - Cada ejecución repite el cálculo ocultando el futuro y falla si alguna señal cambia.
-- El último 20 % de las sesiones queda fuera por defecto (`--holdout`).
+- El último 20 % de las sesiones queda fuera por defecto (`--holdout`), o el periodo que
+  fijen `--dev-end` y `--reserved-end`.
 
 ## Supuestos
 
@@ -73,8 +74,10 @@ que sus variantes operaron entre 2 y 9 días.
 | Referencia: comprar y mantener | -8,3 % | -10,6 % | 1 / 1 |
 
 Ninguna variante supera a `intraday_long` con un intervalo del 95 % que excluya el cero.
-Estas fechas ya se han visto: con un histórico largo, el tramo final reservado debe terminar
-antes del 29 de octubre de 2026.
+Estas fechas ya se han visto y no pueden formar parte del periodo reservado. Con un histórico
+largo se desarrolla hasta el 28 de octubre de 2025 y se reserva el año siguiente:
+`--dev-end 2025-10-28 --reserved-end 2026-10-28`. El tramo reservado se exporta en
+`returns_variants_with_reserved.csv`, sin mostrar sus resultados.
 
 ## Límites conocidos
 
