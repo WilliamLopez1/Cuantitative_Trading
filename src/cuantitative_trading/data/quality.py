@@ -18,6 +18,9 @@ MAX_MISSING_PER_SESSION = 0.02
 MAX_OVERNIGHT_MOVE = 0.30
 # Diferencia máxima entre el último precio intradía y el cierre diario de la fuente.
 MAX_DAILY_CLOSE_DIFF = 0.01
+# En días muy volátiles la subasta de cierre se aleja más del último precio. Hasta esta
+# fracción del rango del día es un aviso; un ajuste erróneo la supera con mucho.
+MAX_CLOSE_DIFF_IN_RANGE = 0.25
 # Rentabilidad de una barra, en desviaciones robustas (MAD), para avisar.
 OUTLIER_SCORE = 25
 MAX_EXAMPLES = 5
@@ -198,7 +201,19 @@ def check_bars(
         reference.index = pd.Index([pd.Timestamp(item).date() for item in reference.index])
         difference = (last_close / reference.reindex(last_close.index) - 1).dropna()
         report.daily_close_checked = len(difference)
-        wrong = difference[difference.abs() > MAX_DAILY_CLOSE_DIFF]
+        daily_range = clean["high"].groupby(day).max() / clean["low"].groupby(day).min() - 1
+        apart = difference.abs() > MAX_DAILY_CLOSE_DIFF
+        plausible = difference.abs() <= MAX_CLOSE_DIFF_IN_RANGE * daily_range.reindex(
+            difference.index
+        )
+        volatile = difference[apart & plausible]
+        add(
+            "aviso",
+            "cierre diario",
+            [f"{date} ({value:+.2%})" for date, value in volatile.items()],
+            f"{len(volatile)} sesiones muy volátiles cierran lejos del último precio",
+        )
+        wrong = difference[apart & ~plausible]
         add(
             "error",
             "cierre diario",

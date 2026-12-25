@@ -26,7 +26,7 @@ ct-data check --source yahoo --interval 5m               # revisa lo guardado, s
 | Fuente | Histórico de 1 a 5 minutos | Requisitos |
 |---|---|---|
 | `alpaca` | Desde 2016 | Claves gratuitas en `APCA_API_KEY_ID` y `APCA_API_SECRET_KEY` |
-| `yahoo` | Unos 29 días en 1m y 58 en 2m y 5m | Ninguno; API no oficial, sirve para pruebas |
+| `yahoo` | Unos 29 días en 1m y 58 en 2m y 5m; 728 en 60m | Ninguno; API no oficial, sirve para pruebas |
 
 Las claves van en variables de entorno, nunca en el repositorio. Los datos se guardan en
 `CT_DATA_DIR` (por defecto `./data`, excluido de git).
@@ -51,6 +51,7 @@ Vistos al descargar SPY y QQQ el 25 de diciembre de 2026:
 - Solo sesión regular, con festivos y cierres anticipados del calendario de Nueva York.
 - Precios ajustados por splits, no por dividendos.
 - Los huecos no se rellenan.
+- En 60m (solo Yahoo) las barras empiezan a las 09:30 y la última, la de las 15:30, dura media hora.
 
 ```python
 from cuantitative_trading.data import load_bars
@@ -67,5 +68,5 @@ las descarta enteras y deja sus fechas en el informe; nunca se rellenan ni se oc
 |---|---|---|
 | Huecos | Sesión sin más del 2 % de sus barras | Barras sueltas ausentes |
 | Horarios | Barras fuera de sesión, desalineadas, repetidas o desordenadas | |
-| Ajustes | Salto entre sesiones superior al 30 %, o cierre que difiere más del 1 % del diario | Sesión sin cierre diario |
+| Ajustes | Salto entre sesiones superior al 30 %, o cierre que difiere más del 1 % del diario | Sesión sin cierre diario, o diferencia mayor del 1 % en un día muy volátil |
 | Valores | Precios no válidos u OHLC incoherente | Volumen cero o movimientos extremos |
