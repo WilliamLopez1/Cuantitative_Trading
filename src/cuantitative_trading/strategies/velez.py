@@ -78,6 +78,8 @@ def candle_signals(candles: pd.DataFrame) -> pd.DataFrame:
         largest[same.index] = same.rolling(COMPARED).max().shift(1)
     solid = (body >= BODY_SHARE * size) & (body >= ELEPHANT_FACTOR * largest)
     elephant = color.where(solid, 0.0)
+    # "Plus": quitándole un 20 % seguiría siendo elefante.
+    plus = elephant.where(0.8 * body >= ELEPHANT_FACTOR * largest, 0.0)
 
     top = h.rolling(COMPARED).max().shift(1)
     floor = lo.rolling(COMPARED).min().shift(1)
@@ -97,16 +99,20 @@ def candle_signals(candles: pd.DataFrame) -> pd.DataFrame:
     starts_near = (o - ma).abs() <= NEAR * usual
 
     lower, upper = np.minimum(o, c) - lo, h - np.maximum(o, c)
-    tail = pd.Series(0.0, index=candles.index)
+    shape = pd.Series(0.0, index=candles.index)
     big = size >= usual
-    tail[(lower >= TAIL_SHARE * size) & big & ((lo - ma).abs() <= NEAR * usual)] = 1.0
-    tail[(upper >= TAIL_SHARE * size) & big & ((h - ma).abs() <= NEAR * usual)] = -1.0
+    shape[(lower >= TAIL_SHARE * size) & big] = 1.0
+    shape[(upper >= TAIL_SHARE * size) & big] = -1.0
+    tip = lo.where(shape > 0, h)
+    tail = shape.where((tip - ma).abs() <= NEAR * usual, 0.0)
 
     return pd.DataFrame(
         {
             "elephant": elephant,
+            "elephant_plus": plus,
             "elephant_near": elephant.where((elephant == trend) & starts_near, 0.0),
             "clearing": elephant.where(clears & narrow & (elephant == beyond), 0.0),
+            "any_tail": shape,
             "tail": tail.where(tail == trend, 0.0),
             "narrow": narrow,
             "zone_low": np.minimum(fast, slow),

@@ -59,7 +59,8 @@ def one_strategy(
 def claims(symbol: str, bars: pd.DataFrame, minutes: int) -> pd.DataFrame:
     """Con qué frecuencia continúa el precio tras cada formación, sin costos.
 
-    - `next_same_color`: la vela siguiente de la misma sesión cierra en la misma dirección.
+    - `next_same_color`: la vela siguiente de la misma sesión cierra en la dirección de la
+      señal. Es como Vélez define el 65 % de la vela elefante.
     - `target_first`: el precio avanza el tamaño de la vela antes de retroceder lo mismo,
       ese día. Si nada ocurre no se cuenta; si ocurre en el mismo minuto, cuenta la mitad.
       Sin ventaja sale cerca del 50 %.
@@ -71,12 +72,20 @@ def claims(symbol: str, bars: pd.DataFrame, minutes: int) -> pd.DataFrame:
     following = color.shift(-1).where(np.r_[day[1:] == day[:-1], False])
     size = candles["high"] - candles["low"]
     solid = (candles["close"] - candles["open"]).abs() >= BODY_SHARE * size
+    tail = signals["any_tail"]
+    same_day = pd.Series(np.r_[False, day[1:] == day[:-1]], index=candles.index)
     groups = {
         "any_candle": color,
         "solid_candle": color.where(solid, 0.0),
         "elephant": signals["elephant"],
+        "elephant_plus": signals["elephant_plus"],
         "elephant_narrow_clearing": signals["clearing"],
+        "elephant_plus_narrow_clearing": signals["clearing"].where(
+            signals["elephant_plus"] != 0, 0.0
+        ),
+        "tail": tail,
         "tail_at_average": signals["tail"],
+        "two_tails": tail.where((tail == tail.shift(1)) & same_day, 0.0),
     }
     minute_day = bars.index.normalize()
     ends = np.flatnonzero(np.r_[minute_day[1:] != minute_day[:-1], True]) + 1

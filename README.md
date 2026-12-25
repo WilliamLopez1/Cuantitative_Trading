@@ -84,3 +84,8 @@ las descarta enteras y deja sus fechas en el informe; nunca se rellenan ni se oc
 ## Caja de Darvas
 
 Reglas, variantes y resultados en [docs/darvas.md](docs/darvas.md). Veredicto: descartada en SPY y QQQ.
+
+## Reglas inspiradas en Oliver Vélez
+
+Velas elefante, velas con cola y ruptura de la apertura en [docs/velez.md](docs/velez.md). Veredicto:
+descartadas en SPY y QQQ.
