@@ -8,16 +8,21 @@ Iván Scherman ganó en 2023 la categoría de futuros del World Cup Trading Cham
 - Opera solo con algoritmos, sin opiniones ([Bloomberg Línea][1]).
 - Combina muchos sistemas poco correlacionados: eventos inusuales, reversión a la media y ventas en
   corto. En el campeonato asumió más riesgo que en su fondo ([El Cronista][2]).
-- Se le atribuye una regla sencilla para el S&P 500 en gráfico diario ([resumen de un vídeo de
-  terceros][3]): si el precio está sobre su media de 200 sesiones y cae tres días seguidos, comprar en
-  la apertura siguiente y vender cuando supere su media de 5. El vídeo no define la salida de
-  protección. No hemos podido comprobarla en una entrevista suya.
+- Puso como ejemplo una regla para el S&P 500 en una [charla de 2023][3] (min. 12 a 19): si la media de
+  200 sesiones sube y el índice cae tres días seguidos, hay cerca de un 80 % de probabilidades de que
+  acabe cerrando sobre su media de 5. En esa charla aclara que **él no la usa**. No da la salida de
+  protección.
+
+La prueba se diseñó a partir de un [resumen de terceros][4], antes de leer la charla. Por eso define la
+tendencia como precio sobre la media de 200, no como media de 200 creciente. Esa variante no se ha
+probado.
 
 Aquí se prueba esa regla, no su cartera ni su resultado del campeonato.
 
 [1]: https://www.bloomberglinea.com/latinoamerica/argentina/el-campeon-mundial-en-trading-de-futuros-es-argentino-y-estos-son-sus-secretos/
 [2]: https://www.cronista.com/finanzas-mercados/la-receta-del-argentino-que-gano-casi-500-en-2023-y-se-transformo-en-campeon-mundial
-[3]: https://videohighlight.com/v/FtNZfP7eHAQ
+[3]: https://www.youtube.com/watch?v=bA7X9Qe-HsA&t=749s
+[4]: https://videohighlight.com/v/FtNZfP7eHAQ
 
 ## Plan, fijado antes de ver resultados
 
