@@ -37,8 +37,9 @@ Vistos al descargar SPY y QQQ el 25 de diciembre de 2026:
 
 - A SPY le faltan los últimos 14 minutos de los días con cierre anticipado (27 de noviembre y 24 de
   diciembre de 2026). Esas sesiones necesitan `--exclude-incomplete`.
-- Algunas barras traen volumen cero aunque el precio se mueve. No uses este volumen para señales ni
-  para estimar costos.
+- El volumen no es fiable: hay barras con volumen cero aunque el precio se mueve, y la suma de las
+  barras de 1m no coincide con la de las de 5m (2,4 veces en SPY y 6,3 en QQQ). No lo uses para
+  señales ni para estimar costos.
 
 ## Formato de las barras
 
