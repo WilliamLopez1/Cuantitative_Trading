@@ -265,7 +265,10 @@ def main(argv: list[str] | None = None) -> None:
                 rows.append(row | {"trades": len(trades), "win_rate": (trades > 0).mean()})
                 net[key], excess[key] = live, system.excess.iloc[WARMUP:]
 
-    hold = {}
+    # La comparación justa es momentum con todo el capital, que paga menos por mínimos de orden.
+    alone = momentum_system(data["QQQ"], CostModel(), args.capital).returns.iloc[WARMUP:]
+    hold = {"QQQ_momentum_solo": alone}
+    rows.append({"name": "QQQ_momentum_solo", **summarize(alone), **drawdown_quantiles(alone)})
     for symbol, bars in data.items():
         daily = to_daily(bars)
         always = pd.Series(1.0, index=daily.index)
@@ -282,7 +285,7 @@ def main(argv: list[str] | None = None) -> None:
     returns[systems_only].corr().to_csv(args.out / "correlation.csv")
     pd.concat(weights_out, axis=1).to_csv(args.out / "weights.csv")
     against = {
-        name: sharpe_difference(returns[name], returns["QQQ_momentum"])
+        name: sharpe_difference(returns[name], hold["QQQ_momentum_solo"])
         for name in returns
         if name.split("_")[0] in PORTFOLIOS
     }
