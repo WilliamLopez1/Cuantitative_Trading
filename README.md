@@ -80,3 +80,15 @@ las descarta enteras y deja sus fechas en el informe; nunca se rellenan ni se oc
 | Horarios | Barras fuera de sesión, desalineadas, repetidas o desordenadas | |
 | Ajustes | Salto entre sesiones superior al 30 %, o cierre que difiere más del 1 % del diario | Sesión sin cierre diario, o diferencia del 1 al 5 % en una sesión suelta |
 | Valores | Precios no válidos u OHLC incoherente | Volumen cero o movimientos extremos |
+
+## Simulación, alertas y aviso de reentrenamiento
+
+Opera barra a barra con dinero ficticio; no hay conexión con ningún bróker.
+
+```bash
+ct-paper demo --out runs/demo                        # datos inventados con un cambio de mercado
+ct-paper start --bars data/bars/alpaca/5m --interval 5m --live-from 2025-02-01 --out runs/momentum
+ct-paper page runs/momentum runs/demo --out runs/resumen.html
+```
+
+Métodos, supuestos y límites en [docs/simulacion.md](docs/simulacion.md).

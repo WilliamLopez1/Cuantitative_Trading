@@ -20,6 +20,7 @@ dev = ["pytest>=8", "ruff>=0.9"]
 
 [project.scripts]
 ct-data = "cuantitative_trading.data.cli:main"
+ct-paper = "cuantitative_trading.paper.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cuantitative_trading"]
