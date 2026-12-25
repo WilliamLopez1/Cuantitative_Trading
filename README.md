@@ -80,3 +80,7 @@ las descarta enteras y deja sus fechas en el informe; nunca se rellenan ni se oc
 | Horarios | Barras fuera de sesión, desalineadas, repetidas o desordenadas | |
 | Ajustes | Salto entre sesiones superior al 30 %, o cierre que difiere más del 1 % del diario | Sesión sin cierre diario, o diferencia del 1 al 5 % en una sesión suelta |
 | Valores | Precios no válidos u OHLC incoherente | Volumen cero o movimientos extremos |
+
+## Caja de Darvas
+
+Reglas, variantes y resultados en [docs/darvas.md](docs/darvas.md). Veredicto: descartada en SPY y QQQ.
