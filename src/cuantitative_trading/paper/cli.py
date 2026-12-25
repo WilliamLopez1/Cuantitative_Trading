@@ -1,7 +1,7 @@
 """Simulación con dinero ficticio. Nunca envía órdenes reales.
 
     ct-paper demo --out runs/demo
-    ct-paper start --bars DIR --interval 60m --live-from 2025-03-01 --out runs/real
+    ct-paper start --bars DIR --interval 5m --live-from 2025-03-01 --out runs/real
     ct-paper update runs/real --whatsapp
     ct-paper whatsapp-test
     ct-paper page runs/real runs/demo --out runs/resumen.html
@@ -21,7 +21,7 @@ from pathlib import Path
 import pandas as pd
 
 from ..data.schema import to_bars
-from ..regime import RegimeSelector
+from ..regime import RegimeSelector, selector_variants
 from ..regime.run import HOLDOUT_START
 from ..strategies import NoiseAreaMomentum
 from .alerts import console_sink, file_sink
@@ -34,9 +34,19 @@ from .session import run_session
 from .synthetic import synthetic_bars
 from .whatsapp import WhatsApp, WhatsAppError, notify
 
-STRATEGIES = {"selector": RegimeSelector, "momentum": NoiseAreaMomentum}
+STRATEGIES = ("momentum", "selector")
 WARMUP = 20
 """Sesiones iniciales que solo dan historia a la estrategia."""
+
+
+def _strategy(meta: dict):
+    """Estrategia y, si no explica el mercado por sí misma, quién informa de su estado."""
+    minutes, vwap = int(meta["interval"][:-1]), meta["vwap"]
+    if meta["strategy_key"] == "selector":
+        return selector_variants(minutes, vwap=vwap)[0], None
+    observer = None if meta["data"] == "synthetic" else RegimeSelector(minutes)
+    check = max(30, minutes)
+    return NoiseAreaMomentum(minutes, vwap_stop=vwap, check_minutes=check), observer
 
 
 def _load(meta: dict) -> dict[str, pd.DataFrame]:
@@ -77,10 +87,10 @@ def _reference(
 
 
 def _simulate(folder: Path, meta: dict, bars, baseline: Baseline, state=None) -> State:
-    strategy = STRATEGIES[meta["strategy_key"]](int(meta["interval"][:-1]))
+    strategy, observer = _strategy(meta)
     config = _config(meta)
     sinks = [console_sink(), file_sink(folder / "alerts.jsonl")]
-    engine = PaperEngine(strategy, config, sinks=sinks, state=state)
+    engine = PaperEngine(strategy, config, sinks=sinks, state=state, observer=observer)
     monitor = Monitor(baseline, config.monitor)
     # Al empezar hay muchas sesiones por recorrer; después, solo las barras nuevas.
     done = run_session(engine, monitor, bars, start=meta["live_from"], replay=state is None)
@@ -117,19 +127,20 @@ def demo(args) -> None:
         "source": "generadas por ordenador",
         "interval": "5m",
         "strategy_key": "momentum",
+        "vwap": True,
         "initial_cash": args.capital,
     }
     bars = _load(meta)
     days = bars["SPY"].index.normalize().unique()
     meta["live_from"] = days[520].date().isoformat()
-    strategy = NoiseAreaMomentum(5)
+    strategy, _ = _strategy(meta)
     _new_run(args.out, meta, bars, _reference(meta, bars, strategy, "example", meta["live_from"]))
 
 
 def start(args) -> None:
     protected = args.live_from < HOLDOUT_START
     meta = {
-        "id": "real",
+        "id": args.strategy,
         "title": args.title,
         "data": "real",
         "bars": str(args.bars.resolve()),
@@ -137,12 +148,13 @@ def start(args) -> None:
         "source": args.source,
         "interval": args.interval,
         "strategy_key": args.strategy,
+        "vwap": not args.unreliable_volume,
         "initial_cash": args.capital,
         "live_from": args.live_from,
         "until": HOLDOUT_START if protected else None,
     }
     bars = _load(meta)
-    strategy = STRATEGIES[args.strategy](int(args.interval[:-1]))
+    strategy, _ = _strategy(meta)
     if args.validation:
         validation = json.loads(args.validation.read_text(encoding="utf-8"))
         # El archivo puede llevar el nombre del informe, no el de la clase.
@@ -210,7 +222,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--bars", type=Path, required=True, help="carpeta con <SIMBOLO>.parquet")
     p.add_argument("--interval", choices=["1m", "5m", "60m"], required=True)
     p.add_argument("--symbols", nargs="+", default=["SPY", "QQQ"])
-    p.add_argument("--strategy", choices=sorted(STRATEGIES), default="selector")
+    p.add_argument("--strategy", choices=STRATEGIES, default="momentum")
+    p.add_argument(
+        "--unreliable-volume", action="store_true", help="no usa el volumen (datos de Yahoo)"
+    )
     p.add_argument("--live-from", required=True, help="AAAA-MM-DD")
     p.add_argument("--validation", type=Path, help="JSON del módulo de validación")
     p.add_argument("--status", choices=STATUSES, default="inconclusive")

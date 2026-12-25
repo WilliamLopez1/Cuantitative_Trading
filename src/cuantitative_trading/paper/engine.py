@@ -68,10 +68,13 @@ class PaperEngine:
         *,
         sinks: Iterable[Sink] = (),
         state: State | None = None,
+        observer: Strategy | None = None,
     ) -> None:
+        """``observer`` informa del estado del mercado con ``explain`` sin decidir órdenes."""
         self.strategy = strategy
         self.config = config or PaperConfig()
         self.sinks = list(sinks)
+        self.observer = observer
         cash = self.config.initial_cash
         self.state = state or State(cash=cash, peak=cash)
 
@@ -300,23 +303,32 @@ class PaperEngine:
 
     def _explain(self, symbol: str, feed: _Feed, i: int, known_at: pd.Timestamp) -> None:
         """Guarda el estado del mercado si la estrategia sabe explicarlo."""
-        explain, every = getattr(self.strategy, "explain", None), self.config.explain_minutes
+        explain, every = (
+            getattr(self.observer or self.strategy, "explain", None),
+            self.config.explain_minutes,
+        )
         if explain is None or not every or (known_at.hour * 60 + known_at.minute) % every:
             return
         s = self.state
         new = explain(feed.history(i, self.config.history_sessions))
+        if self.observer:
+            # La estrategia elegida y su motivo no aplican: aquí solo se informa.
+            new = {**new, "strategy": None, "target": None, "reason": "", "informative": True}
         old = s.market.get(symbol)
         s.market[symbol] = new
         if old and (old["state"], old["strategy"]) == (new["state"], new["strategy"]):
             return
         when = known_at.isoformat()
         s.market_changes.append({"time": when, "symbol": symbol, **new})
-        chosen = new["strategy"] or "ninguna"
+        if self.observer:
+            chosen = "Solo informativo."
+        else:
+            chosen = f"Estrategia: {new['strategy'] or 'ninguna'}. {new['reason']}"
         self.alert(
             when,
             "info",
             "mercado",
-            f"{symbol}: mercado {new['state']}, estrategia {chosen}. {new['reason']}",
+            f"{symbol}: mercado {new['state']}. {chosen}",
         )
 
 

@@ -29,7 +29,7 @@ def _reasons(result: dict, level: str) -> str:
 STATUS_TEXT = {
     "example": "es un ejemplo sin validar",
     "inconclusive": "no tiene una ventaja demostrada",
-    "rejected": "fue rechazada en la validación",
+    "rejected": "fue descartada en la validación",
 }
 
 

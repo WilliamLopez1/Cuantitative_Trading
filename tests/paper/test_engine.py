@@ -121,3 +121,16 @@ def test_rejects_targets_out_of_range(bars):
 
     with pytest.raises(ValueError, match="fuera de"):
         PaperEngine(Broken()).run({"SPY": bars["SPY"].iloc[:78]})
+
+
+def test_observer_informs_without_changing_orders(bars):
+    class Observer:
+        def explain(self, history):
+            return {"state": "lateral", "strategy": "otra", "target": 1.0, "reason": "se usa otra"}
+
+    data = {s: b.iloc[: 78 * 20] for s, b in bars.items()}
+    alone = PaperEngine(NoiseAreaMomentum(5)).run(data, replay=True)
+    seen = PaperEngine(NoiseAreaMomentum(5), observer=Observer()).run(data, replay=True)
+    assert alone.trades and seen.trades == alone.trades
+    assert seen.market["SPY"]["state"] == "lateral" and seen.market["SPY"]["strategy"] is None
+    assert not any("otra" in a["message"] for a in seen.alerts)

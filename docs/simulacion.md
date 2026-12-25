@@ -9,7 +9,7 @@ WhatsApp si lo activas.
 | Orden | Qué hace |
 |---|---|
 | `ct-paper demo --out DIR` | Ejemplo completo con barras inventadas y un cambio de mercado |
-| `ct-paper start --bars DIR --interval 60m --live-from FECHA --out DIR` | Empieza una simulación |
+| `ct-paper start --bars DIR --interval 5m --live-from FECHA --out DIR` | Empieza una simulación |
 | `ct-paper update DIR` | Procesa las barras nuevas desde la última ejecución |
 | `ct-paper update DIR --whatsapp` | Además, envía las alertas nuevas por WhatsApp |
 | `ct-paper page DIR... --out ARCHIVO` | Une varias simulaciones en una página |
@@ -30,8 +30,9 @@ antes de esa fecha, para no gastar el periodo reservado de la validación.
   símbolo, las órdenes y los retornos coinciden.
 - Con varios símbolos, la exposición total se reparte a partes iguales y los límites de pérdida se
   aplican a la cuenta entera.
-- Si la estrategia tiene `explain`, como el [selector](regimen.md), se guarda el estado del mercado
-  cada 30 minutos y se anota una alerta cuando cambia.
+- La estrategia por defecto es momentum. El estado del mercado se muestra cada 30 minutos como
+  información y no cambia las órdenes. Con `--strategy selector`, el [selector](regimen.md) sí decide.
+- `--unreliable-volume` evita usar el volumen; es necesario con datos de Yahoo.
 
 ## Cuándo avisa de reentrenar
 
@@ -63,6 +64,20 @@ Las filas de la ventaja cuentan solo los controles de resultados y caída.
 
 La conclusión práctica es que un cambio en los datos se ve pronto, pero perder la ventaja puede tardar
 más de un año en notarse. Que no haya aviso no demuestra que la estrategia siga funcionando.
+
+## Resultado con datos reales
+
+SPY y QQQ, barras de 5 minutos de Alpaca, 186 sesiones del 2025-02-03 al 2025-10-28, netas de costos.
+La referencia son las sesiones de febrero de 2016 a enero de 2025.
+
+| Estrategia | Resultado ficticio | Mayor caída | Vigilancia |
+|---|---|---|---|
+| Momentum | −5,9 % | 9,1 % | «Vigilar» desde el 2025-09-17, por la caída |
+| Selector | −1,7 % | 2,5 % | Normal |
+| Comprar y mantener | +19,6 % | | |
+
+Ninguna de las dos supera la validación. Este tramo ya formaba parte del periodo de desarrollo, así que
+no es una prueba nueva.
 
 ## Alertas por WhatsApp
 

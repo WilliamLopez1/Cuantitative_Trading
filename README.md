@@ -87,8 +87,8 @@ Opera barra a barra con dinero ficticio; no hay conexión con ningún bróker.
 
 ```bash
 ct-paper demo --out runs/demo                        # datos inventados con un cambio de mercado
-ct-paper start --bars data/bars/yahoo/60m --interval 60m --live-from 2025-02-01 --out runs/real
-ct-paper page runs/real runs/demo --out runs/resumen.html
+ct-paper start --bars data/bars/alpaca/5m --interval 5m --live-from 2025-02-01 --out runs/momentum
+ct-paper page runs/momentum runs/demo --out runs/resumen.html
 ```
 
 Métodos, supuestos y límites en [docs/simulacion.md](docs/simulacion.md).
