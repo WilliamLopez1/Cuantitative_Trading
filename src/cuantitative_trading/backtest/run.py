@@ -1,0 +1,161 @@
+"""Ejecuta todas las variantes y guarda resultados netos reproducibles.
+
+    python -m cuantitative_trading.backtest.run --bars DIR --interval 5m --out DIR
+
+DIR contiene un archivo <SIMBOLO>.parquet por símbolo. Por defecto se excluye el
+último 20 % de las sesiones, reservado para una única prueba final.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+import pandas as pd
+
+from ..strategies import IntradayLong, assert_causal, default_variants
+from .costs import CostModel
+from .engine import RiskLimits, run_backtest, validate_bars
+from .stats import summarize
+
+STRESS = (0.0, 1.0, 2.0, 3.0)
+
+
+def split_holdout(bars: pd.DataFrame, fraction: float) -> pd.DataFrame:
+    """Quita la última `fraction` de las sesiones."""
+    if not 0 <= fraction < 1:
+        raise ValueError("holdout debe estar en [0, 1)")
+    days = bars.index.normalize()
+    unique = days.unique()
+    keep = len(unique) - int(round(len(unique) * fraction))
+    if keep < 1:
+        raise ValueError("no quedan sesiones tras reservar el tramo final")
+    return bars[days <= unique[keep - 1]]
+
+
+def buy_and_hold(bars: pd.DataFrame, costs: CostModel, capital: float) -> pd.Series:
+    """Comprar en la primera apertura y mantener. No incluye dividendos."""
+    day = bars.index.normalize().tz_localize(None)
+    close = bars["close"].groupby(day).last()
+    entry = float(bars["open"].iloc[0])
+    shares = int(capital // entry)
+    cash = capital - shares * entry - costs.order(shares, entry).total
+    equity = cash + shares * close
+    equity.iloc[-1] -= costs.order(-shares, float(close.iloc[-1])).total
+    returns = equity.pct_change()
+    returns.iloc[0] = equity.iloc[0] / capital - 1
+    returns.index.name = "date"
+    return returns
+
+
+def run(
+    bars_by_symbol: dict[str, pd.DataFrame],
+    bar_minutes: int,
+    costs: CostModel,
+    limits: RiskLimits,
+    capital: float,
+    holdout: float,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Devuelve (rendimientos de variantes, rendimientos de referencias, resumen)."""
+    variants, references, rows = {}, {}, []
+    for symbol, all_bars in bars_by_symbol.items():
+        validate_bars(all_bars)
+        bars = split_holdout(all_bars, holdout)
+        ref = IntradayLong(bar_minutes)
+        base = run_backtest(bars, ref.targets(bars), costs, limits, capital)
+        hold = buy_and_hold(bars, costs, capital)
+        references[f"{symbol}_{ref.name}"] = base.returns
+        references[f"{symbol}_buy_and_hold"] = hold
+        rows.append({"symbol": symbol, "strategy": "buy_and_hold", **summarize(hold)})
+
+        n = len(bars)
+        cuts = sorted({max(1, n * k // 7 + k) for k in range(1, 7)})
+        for strategy in [ref, *default_variants(bar_minutes)]:
+            assert_causal(strategy, bars, cuts)
+            targets = strategy.targets(bars)
+            row = {"symbol": symbol, "strategy": strategy.name}
+            for factor in STRESS:
+                result = run_backtest(bars, targets, costs.scaled(factor), limits, capital)
+                if factor != 1.0:
+                    row[f"total_return_cost_x{factor:g}"] = (
+                        result.daily["equity"].iloc[-1] / capital - 1
+                    )
+                    continue
+                if strategy is not ref:
+                    variants[f"{symbol}_{strategy.name}"] = result.returns
+                row |= summarize(result.returns, None if strategy is ref else base.returns)
+                d = result.daily
+                row |= {
+                    "orders": int(d["orders"].sum()),
+                    "days_traded": int((d["orders"] > 0).sum()),
+                    "gross_pnl": d["gross_pnl"].sum(),
+                    **{
+                        f"cost_{c}": d[c].sum()
+                        for c in ("commission", "regulatory", "spread", "slippage")
+                    },
+                    "daily_stops": int(d["daily_stop"].sum()),
+                    "halted_on": result.halted_on,
+                }
+            rows.append(row)
+    return pd.DataFrame(variants), pd.DataFrame(references), pd.DataFrame(rows)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--bars", type=Path, required=True)
+    parser.add_argument("--interval", choices=["1m", "5m", "15m", "30m"], required=True)
+    parser.add_argument("--symbols", nargs="+", default=["SPY", "QQQ"])
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--capital", type=float, default=100_000.0)
+    parser.add_argument("--holdout", type=float, default=0.20)
+    args = parser.parse_args(argv)
+
+    paths = {s: args.bars / f"{s}.parquet" for s in args.symbols}
+    data = {s: pd.read_parquet(p) for s, p in paths.items()}
+    costs, limits = CostModel(), RiskLimits()
+    variants, references, summary = run(
+        data, int(args.interval[:-1]), costs, limits, args.capital, args.holdout
+    )
+    if variants.isna().any().any():
+        raise SystemExit("Los símbolos no cubren las mismas sesiones; ejecútalos por separado.")
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    variants.to_csv(args.out / "returns_variants.csv")
+    references.to_csv(args.out / "returns_reference.csv")
+    summary.to_csv(args.out / "summary.csv", index=False)
+    manifest = {
+        "bars": {
+            s: {"file": str(p), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+            for s, p in paths.items()
+        },
+        "interval": args.interval,
+        "first_session": str(variants.index[0].date()),
+        "last_session": str(variants.index[-1].date()),
+        "holdout_fraction": args.holdout,
+        "variants_tested": variants.shape[1],
+        "capital": args.capital,
+        "costs": asdict(costs),
+        "limits": asdict(limits),
+    }
+    (args.out / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+    )
+    shown = [
+        "symbol",
+        "strategy",
+        "total_return",
+        "sharpe",
+        "max_drawdown",
+        "orders",
+        "total_return_cost_x0",
+    ]
+    print(summary.reindex(columns=shown).to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()
