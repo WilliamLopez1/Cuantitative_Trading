@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -188,13 +189,13 @@ def file_name(symbol: str) -> str:
     return symbol.replace("=", "_").replace("^", "")
 
 
-def download(prices: Path) -> None:
+def yahoo_daily(prices: Path, symbols: Iterable[str]) -> None:
     """Precios diarios de Yahoo, pedidos solo hasta la víspera del periodo reservado."""
     import requests
 
     prices.mkdir(parents=True, exist_ok=True)
     end = int(pd.Timestamp(HOLDOUT_START, tz="America/New_York").timestamp())
-    for symbol in {s for group in MAIN.values() for s in group} | {*OTHERS, CASH}:
+    for symbol in symbols:
         reply = requests.get(
             f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}",
             params={"period1": -1_000_000_000, "period2": end, "interval": "1d"},
@@ -335,7 +336,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--core", type=Path, help="returns_variants.csv de la cartera")
     args = parser.parse_args(argv)
     if args.action == "download":
-        return download(args.prices)
+        return yahoo_daily(args.prices, {*sum(MAIN.values(), ()), *OTHERS, CASH})
     if args.out is None:
         parser.error("falta --out")
     args.out.mkdir(parents=True, exist_ok=True)
