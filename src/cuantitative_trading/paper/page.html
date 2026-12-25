@@ -19,7 +19,7 @@ nav{display:flex;gap:4px;padding-block:8px;flex-wrap:wrap}
 nav a{min-height:44px;display:flex;align-items:center;padding:0 14px;color:var(--ink);text-decoration:none;font-weight:600}
 nav a[aria-current]{background:var(--ink);color:var(--bg)}
 :focus-visible{outline:3px solid var(--data);outline-offset:2px}
-.hero{color:#0b0b0b;background:var(--ok)}.hero.vigilar{background:var(--vigilar)}.hero.reentrenar{background:var(--reentrenar)}
+.hero{color:#0b0b0b;background:var(--ok)}.hero.descartada{background:#d5dbd8}.hero.vigilar{background:var(--vigilar)}.hero.reentrenar{background:var(--reentrenar)}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;padding-block:32px;align-items:end}
 .hero p{margin-top:12px;max-width:60ch}
 .money b{display:block;font-size:clamp(36px,7vw,60px);line-height:1;font-weight:800}
@@ -61,7 +61,7 @@ const moment=s=>s.length>10?`${day(s)}, ${s.slice(11,16)} (Nueva York)`:day(s);
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const strategy=n=>!n?'Ninguna, se queda fuera':/^noise/.test(n)?'Momentum':/^selector/.test(n)?'Selector según el mercado':/rever/i.test(n)?'Reversión a la media':n;
 
-const LEVELS={ok:['Todo sigue como se validó','No hace falta reentrenar.'],vigilar:['Conviene vigilar','Hay señales de desgaste, pero no bastan para reentrenar.'],reentrenar:['Conviene reentrenar','La simulación se aleja de lo validado.']};
+const LEVELS={ok:['Todo sigue como se validó','No hace falta reentrenar.'],descartada:['Estrategia descartada','Se comporta como en la validación, pero allí no demostró ventaja.'],vigilar:['Conviene vigilar','Hay señales de desgaste, pero no bastan para reentrenar.'],reentrenar:['Conviene reentrenar','La simulación se aleja de lo validado.']};
 const STATUS={accepted:'La estrategia superó la validación.',inconclusive:'Sin ventaja demostrada: no usar con dinero real.',rejected:'Estrategia descartada en la validación: no usar con dinero real.',example:'Ejemplo sin validar: no usar con dinero real.'};
 const CHECKS={rendimiento:['Resultados diarios','Evidencia acumulada de que se gana menos que en la validación',v=>num(v)],caida:['Caída desde el máximo','La mayor caída del capital en la simulación',v=>pct(v)],datos:['Parecido de los datos','Distancia entre el mercado reciente y el de la validación',v=>num(v,2)]};
 const STATE={ok:'Normal',vigilar:'Vigilar',reentrenar:'Reentrenar','sin datos':'Aún sin datos'};
@@ -75,10 +75,11 @@ function check(name,c){
 
 function render(r){
   const last=r.days.at(-1),total=last[1]/r.initial_cash-1,m=r.monitor,res=m.result;
-  const[title,text]=LEVELS[m.level],real=r.data==='real';
+  const look=m.level==='ok'&&r.status==='rejected'?'descartada':m.level;
+  const[title,text]=LEVELS[look],real=r.data==='real';
   const drop=res.checks.caida.value,symbols=Object.entries(r.market);
   document.getElementById('main').innerHTML=`
-<div class="hero ${m.level}"><div class="wrap"><div><h1>${title}</h1><p>${m.reason?esc(cap(m.reason))+'.':text}${m.since&&m.level!=='ok'?` Aviso desde el ${day(m.since)}.`:''} ${STATUS[r.status]}</p></div>
+<div class="hero ${look}"><div class="wrap"><div><h1>${title}</h1><p>${m.reason?esc(cap(m.reason))+'.':text}${m.since&&m.level!=='ok'?` Aviso desde el ${day(m.since)}.`:''} ${look==='descartada'?'No usar con dinero real.':STATUS[r.status]}</p></div>
 <div class="money"><b>${usd(last[1])}</b><p>Capital ficticio tras ${r.days.length} sesiones, ${pct(total,1,true)}</p></div></div></div>
 <div class="note"><div class="wrap">${real?`Datos reales de ${esc(r.symbols.join(' y '))} en barras de ${esc(r.interval)}, del ${day(r.days[0][0])} al ${day(last[0])}. Órdenes y dinero ficticios.`:'Datos inventados por ordenador con un cambio de mercado a propósito, para probar que el aviso salta. No dicen nada del mercado real.'}</div></div>
 <div class="wrap">
