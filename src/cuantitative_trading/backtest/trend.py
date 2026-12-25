@@ -176,7 +176,7 @@ def load_excess(prices: Path, markets: dict[str, tuple[str, ...]]) -> pd.DataFra
             older = close(symbol).pct_change().dropna()
             series = pd.concat([older[older.index < series.index[0]], series])
         joined[name] = series
-    frame = pd.concat(joined, axis=1).sort_index()
+    frame = pd.concat(joined, axis=1, sort=True)
     # Sesiones de bolsa: las del ETF o fondo más antiguo; un futuro puede tener alguna más.
     rate = close(CASH).clip(lower=0) / 100 / 252
     cash = rate.shift(1).reindex(frame.index, method="ffill").fillna(0.0)

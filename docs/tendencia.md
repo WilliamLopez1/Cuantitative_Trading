@@ -77,3 +77,60 @@ Los vecinos del punto 4 son diagnóstico y no pueden elegirse.
 **Potencia, calculada antes.** Si el Sharpe verdadero fuera 0,4, el promedio histórico por mercado, 24
 años darían un estadístico t cercano a 2 y la prueba lo detectaría al 5 % unas 6 de cada 10 veces. Un
 "no" sería información, no una demostración de que la tendencia no existe.
+
+El plan de arriba se subió en el commit `8131911`, antes de medir nada. No cambió después.
+
+## Resultados
+
+### Paso 2: pasa
+
+Sharpe de seguir el signo del pasado, con datos anteriores a 2016 y sin costos. Entre paréntesis, p del
+contraste por desplazamiento.
+
+| Plazo | Oro | Petróleo | Bonos | Los tres | Otros 13 |
+|---|---|---|---|---|---|
+| 5 días | 0,42 (0,07) | 0,36 (0,15) | −0,32 (0,97) | −0,20 (0,55) | −0,62 (0,98) |
+| 21 días | 0,19 (0,25) | 0,47 (0,09) | 0,08 (0,43) | 0,12 (0,15) | 0,15 (0,10) |
+| 63 días | 0,11 (0,42) | 0,79 (0,02) | 0,21 (0,20) | 0,21 (0,06) | 0,27 (0,03) |
+| 252 días | 0,65 (0,01) | 0,29 (0,26) | 0,06 (0,78) | 0,22 (0,28) | 0,60 (0,02) |
+
+- **En meses hay tendencia**, sobre todo en el grupo amplio.
+- **En días, las acciones hacen lo contrario.** SPY tiene −0,77 a 5 días (p = 1,00): tiende a rebotar. Es lo
+  que Scherman afirma del S&P 500 y explica por qué la regla de retroceso encaja en acciones.
+
+### Regla: 2001-09-04 a 2025-10-28, neta y sobre el efectivo
+
+| Serie | Anual | Sharpe | Peor caída | p por desplazamiento |
+|---|---|---|---|---|
+| `tendencia` (principal) | 1,0 % | 0,16 [−0,23; 0,54] | 24,7 % | 0,32 |
+| `tendencia_sin_cortos` | 1,9 % | 0,31 [−0,08; 0,70] | 20,4 % | 0,45 |
+| `tendencia_12m` | 1,2 % | 0,16 [−0,24; 0,56] | 33,2 % | 0,43 |
+| `tendencia_12m_sin_cortos` | 3,4 % | 0,42 [0,02; 0,82] | 20,5 % | 0,36 |
+| Principal en otros 13 mercados | 1,6 % | 0,27 [−0,13; 0,65] | 17,7 % | 0,08 |
+
+| Criterio de candidata | Resultado | ¿Cumple? |
+|---|---|---|
+| 1. Paso 2 | p = 0,02 en los otros 13 | Sí |
+| 2. Sharpe ≥ 0,30 y p < 0,05 | 0,16 y 0,32 | No |
+| 3. Réplica positiva y p < 0,10 | 0,27 y 0,08 | Sí |
+| 4. Ruido y vecinos | 0,17 y 0,16 con ruido; vecinos entre 0,11 y 0,35 | Sí |
+| 5. Mejora el núcleo | Sharpe de 1,12 a 0,66 y caída de 7,4 a 8,1 % | No |
+
+**Veredicto: DESCARTADA.** El validador también la rechaza (Sharpe deflactado 0,40 con 103 intentos).
+
+- **La tendencia existe, pero tres mercados no bastan para cobrarla.** La réplica con 13 es algo mejor. Los
+  estudios que la respaldan usan decenas de futuros.
+- **Comprar oro ya ganaba.** Las variantes sin cortos parecen mejores, pero al quitar la exposición media
+  su ventaja es nula (Sharpe de −0,04 y 0,03).
+- **Desde 2016 apenas gana**: el Sharpe de la principal es 0,08, frente a 0,21 antes.
+- Decidir a mitad de mes habría dado un Sharpe de 0,32 a 0,35. Es diagnóstico: muestra cuánto depende el
+  resultado del día elegido, y no puede escogerse.
+
+## Reproducir
+
+```bash
+python -m cuantitative_trading.backtest.trend download --prices data/daily/yahoo
+python -m cuantitative_trading.backtest.trend measure --prices data/daily/yahoo --out results/tendencia
+python -m cuantitative_trading.backtest.trend run --prices data/daily/yahoo --out results/tendencia \
+    --core results/cartera/returns_variants.csv
+```
