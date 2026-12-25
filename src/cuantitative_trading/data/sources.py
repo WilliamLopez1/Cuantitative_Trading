@@ -39,15 +39,16 @@ class AlpacaSource:
 
     def __init__(self, session: requests.Session | None = None, feed: str = "sip"):
         key, secret = os.environ.get("APCA_API_KEY_ID"), os.environ.get("APCA_API_SECRET_KEY")
-        if not key or not secret:
-            raise DataSourceError(
-                "Faltan APCA_API_KEY_ID y APCA_API_SECRET_KEY en las variables de entorno"
-            )
         self.feed = feed
         self.session = session or requests.Session()
-        self.session.headers.update({"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret})
+        # Sin variables se envía la petición igualmente: en la nube, el proxy añade las claves.
+        if key and secret:
+            self.session.headers.update({"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret})
 
     def max_history(self, interval):
+        if interval == "60m":
+            # Alpaca alinea las horas al reloj (09:00, 10:00), no a la apertura.
+            raise ValueError("Alpaca no ofrece barras de 60m alineadas con la apertura")
         return None
 
     def fetch(self, symbol, interval, start, end):
@@ -78,7 +79,15 @@ class AlpacaSource:
         }
         rows = []
         while True:
-            page = get_json(self.session, self.url, params)
+            try:
+                page = get_json(self.session, self.url, params)
+            except DataSourceError as error:
+                if error.status not in (401, 403):
+                    raise
+                raise DataSourceError(
+                    "Alpaca rechazó el acceso. Revisa APCA_API_KEY_ID y APCA_API_SECRET_KEY. "
+                    f"{error}"
+                ) from error
             rows += (page.get("bars") or {}).get(symbol, [])
             if not page.get("next_page_token"):
                 return rows
@@ -95,8 +104,11 @@ class YahooSource:
         "1m": pd.Timedelta(days=29),
         "2m": pd.Timedelta(days=58),
         "5m": pd.Timedelta(days=58),
+        "60m": pd.Timedelta(days=728),
     }
+    # Tramo máximo por petición; en 60m basta una para todo el histórico.
     chunk = pd.Timedelta(days=7)
+    hourly_chunk = pd.Timedelta(days=728)
 
     def __init__(self, session: requests.Session | None = None):
         self.session = session or requests.Session()
@@ -109,9 +121,10 @@ class YahooSource:
 
     def fetch(self, symbol, interval, start, end):
         self.max_history(interval)
+        chunk = self.hourly_chunk if interval == "60m" else self.chunk
         parts = []
         while start < end:
-            stop = min(start + self.chunk, end)
+            stop = min(start + chunk, end)
             part = self._chart(symbol, interval, start, stop)
             # Yahoo puede añadir la última cotización fuera del tramo pedido.
             parts.append(part[(part.index >= start) & (part.index < stop)])

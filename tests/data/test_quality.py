@@ -95,3 +95,12 @@ def test_daily_close_mismatch_catches_wrong_scale(make_bars):
 
 def test_empty_bars_fail(make_bars):
     assert "sin datos" in errors(run(make_bars().iloc[:0]))
+
+
+def test_isolated_daily_close_gap_is_a_warning_unless_large(make_bars):
+    bars = make_bars()
+    daily = bars["close"].groupby(bars.index.date).last()
+    day = pd.Timestamp("2026-12-01").date()
+    report = run(bars, daily.where(daily.index != day, daily * 1.03))
+    assert report.ok and warnings(report) == {"cierre diario"}
+    assert errors(run(bars, daily.where(daily.index != day, daily * 1.06))) == {"cierre diario"}

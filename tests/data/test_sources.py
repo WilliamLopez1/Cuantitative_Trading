@@ -57,10 +57,12 @@ def test_alpaca_paginates_and_asks_for_split_adjustment(monkeypatch):
     assert second["page_token"] == "x"
 
 
-def test_alpaca_needs_keys(monkeypatch):
+def test_alpaca_explains_rejected_access(monkeypatch):
     monkeypatch.delenv("APCA_API_KEY_ID", raising=False)
+    session = FakeSession([FakeResponse("no", status=401)])
     with pytest.raises(DataSourceError, match="APCA_API_KEY_ID"):
-        AlpacaSource(FakeSession([]))
+        AlpacaSource(session).fetch("SPY", "5m", ts("2026-12-01 09:30"), ts("2026-12-01 16:00"))
+    assert "APCA-API-KEY-ID" not in session.headers
 
 
 def yahoo_page(times, closes):
@@ -99,3 +101,13 @@ def test_client_error_is_not_retried():
     with pytest.raises(DataSourceError, match="403"):
         get_json(session, "u", {})
     assert len(session.calls) == 1
+
+
+def test_hourly_history_uses_one_request_and_is_not_offered_by_alpaca(monkeypatch):
+    session = FakeSession([yahoo_page(["2026-12-01 09:30"], [5])])
+    YahooSource(session).fetch("SPY", "60m", ts("2025-01-02 09:30"), ts("2026-12-08 16:00"))
+    assert len(session.calls) == 1
+    monkeypatch.setenv("APCA_API_KEY_ID", "clave")
+    monkeypatch.setenv("APCA_API_SECRET_KEY", "secreto")
+    with pytest.raises(ValueError, match="60m"):
+        AlpacaSource(FakeSession([])).max_history("60m")
