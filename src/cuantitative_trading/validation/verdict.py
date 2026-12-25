@@ -79,7 +79,8 @@ class Report:
     n_variants: int
     n_trials: int
     development: tuple[str, str]
-    holdout: tuple[str, str]
+    holdout: tuple[str, str] | None
+    """None si los datos terminan antes del periodo reservado."""
     holdout_opened: bool
     best_variant: str | None = None
     walk_forward: SharpeInterval | None = None
@@ -106,7 +107,11 @@ class Report:
         }
 
     def to_markdown(self) -> str:
-        opened = "abierto" if self.holdout_opened else "sin abrir"
+        if self.holdout is None:
+            holdout = "- Periodo reservado: no incluido en los datos"
+        else:
+            opened = "abierto" if self.holdout_opened else "sin abrir"
+            holdout = f"- Periodo reservado ({opened}): {self.holdout[0]} a {self.holdout[1]}"
         lines = [
             f"# Validación: {self.name}",
             "",
@@ -114,7 +119,7 @@ class Report:
             "",
             f"- Variantes evaluadas: {self.n_variants} (intentos declarados: {self.n_trials})",
             f"- Desarrollo: {self.development[0]} a {self.development[1]}",
-            f"- Periodo reservado ({opened}): {self.holdout[0]} a {self.holdout[1]}",
+            holdout,
         ]
         if self.best_variant is not None:
             lines.append(f"- Variante candidata: {self.best_variant}")
@@ -169,21 +174,21 @@ def evaluate(
         cut = int(frame.index.searchsorted(pd.Timestamp(criteria.holdout_start)))
     else:
         cut = n - round(n * criteria.holdout_fraction)
-    if not 0 < cut < n:
-        raise ValueError("El corte no deja sesiones a ambos lados del periodo reservado.")
+    if cut == 0 or (cut == n and criteria.holdout_start is None):
+        raise ValueError("El corte no deja sesiones de desarrollo o de periodo reservado.")
     dev, reserved = frame.iloc[:cut], frame.iloc[cut:]
     base = dict(
         name=name,
         n_variants=k,
         n_trials=trials,
         development=_span(dev.index),
-        holdout=_span(reserved.index),
+        holdout=_span(reserved.index) if len(reserved) else None,
     )
 
     need_dev = (
         criteria.train_sessions + criteria.embargo_sessions + criteria.min_walk_forward_sessions
     )
-    if len(dev) < need_dev or len(reserved) < criteria.min_holdout_sessions:
+    if len(dev) < need_dev or 0 < len(reserved) < criteria.min_holdout_sessions:
         return Report(
             **base,
             decision=Decision.INCONCLUSIVE,
@@ -253,6 +258,15 @@ def evaluate(
             **common,
             decision=Decision.REJECT,
             reason="No supera: " + "; ".join(failed) + ". El periodo reservado queda intacto.",
+            holdout_opened=False,
+            out_of_sample=wf.returns,
+        )
+
+    if reserved.empty:
+        return Report(
+            **common,
+            decision=Decision.INCONCLUSIVE,
+            reason="Supera el desarrollo. Falta la prueba final sobre el periodo reservado.",
             holdout_opened=False,
             out_of_sample=wf.returns,
         )

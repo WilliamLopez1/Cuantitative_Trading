@@ -107,6 +107,16 @@ def test_short_history_is_inconclusive(ledger):
         report.to_baseline()
 
 
+def test_development_can_be_judged_without_holdout_data(ledger):
+    criteria = Criteria(n_boot=500, holdout_start="2010-01-01")
+    good = evaluate(simulated_returns(annual_sharpe=3.0), "buena", ledger, criteria)
+    bad = evaluate(simulated_returns(annual_sharpe=-1.0), "mala", ledger, criteria)
+    assert good.decision is Decision.INCONCLUSIVE and "Falta la prueba final" in good.reason
+    assert bad.decision is Decision.REJECT
+    assert "no incluido en los datos" in good.to_markdown()
+    assert not ledger.exists()
+
+
 def test_declaring_more_trials_makes_it_harder(ledger):
     data = simulated_returns(annual_sharpe=[1.5] + [0.0] * 19, seed=3)
     few = evaluate(data, "a", ledger, FAST)

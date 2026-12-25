@@ -44,6 +44,9 @@ sobreajuste (PBO) solo informa: también ronda el 50 % si todas las variantes so
 final sobre ellas y cada estrategia adicional afronta un umbral más duro. El registro debe
 conservarse y compartirse: borrarlo o cambiar el nombre de la estrategia anula la protección.
 
+Si los datos terminan antes de `--holdout-start`, solo se evalúa el desarrollo: puede descartar, pero
+nunca aceptar.
+
 Propuesta para SPY y QQQ: reservar del 2025-10-29 al 2026-10-28. Las fechas posteriores ya se han
 visto, así que el CSV debe terminar el 2026-10-28.
 
