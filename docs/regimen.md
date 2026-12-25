@@ -60,7 +60,7 @@ entre −11 % y −76 %. Sin ningún costo, nueve de las diez también pierden.
   media por barra aparece en `turbulento`, donde el selector no opera. Esto se vio después de la
   prueba: es una hipótesis, no un resultado.
 - **Momentum en QQQ es lo único prometedor**, pero no supera la validación: con 32 intentos
-  declarados, su Sharpe deflactado es 0,107 y se exige 0,95. Además depende de los costos: +85,8 %
+  declarados, su Sharpe deflactado es 0,717 y se exige 0,95. Además depende de los costos: +85,8 %
   con los estimados, +20,8 % con el doble y −17,7 % con el triple.
 
 El módulo de validación descarta el conjunto y el periodo reservado sigue sin abrirse.
