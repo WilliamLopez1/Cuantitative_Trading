@@ -7,6 +7,10 @@ python -m cuantitative_trading.backtest.run \
     --bars /mnt/project-files/data/bars/<fuente>/5m --interval 5m --out results/<nombre>
 ```
 
+Con datos de Yahoo añade `--unreliable-volume`: su volumen no es fiable y se omiten las
+variantes que usan VWAP, incluida la principal. Solo se usan las sesiones presentes en todos
+los símbolos; las quitadas constan en el manifiesto.
+
 Genera cuatro archivos. Con los mismos datos y código, el resultado es idéntico.
 
 | Archivo | Contenido |
@@ -51,6 +55,26 @@ comprar y mantener (`buy_and_hold`, sin dividendos, por lo que subestima su rend
 | Exposición máxima | 1× el capital | Elección prudente |
 | Pérdida diaria máxima | 1 % | Elección prudente |
 | Caída máxima | 20 %, deja de operar | Elección prudente |
+
+## Primera ejecución con datos reales (Yahoo, 5 minutos)
+
+30 sesiones, del 29 de octubre al 11 de diciembre de 2026, netas de costos. **No es
+concluyente:** las primeras 14 o 28 sesiones solo sirven para calibrar la zona de ruido, así
+que sus variantes operaron entre 2 y 9 días.
+
+| Estrategia | SPY | QQQ | Días con operaciones (SPY / QQQ) |
+|---|---|---|---|
+| Zona de ruido, 14 sesiones, banda 1,0 | +2,8 % | +3,4 % | 8 / 9 |
+| Zona de ruido, 14 sesiones, banda 1,5 | +2,8 % | +1,6 % | 4 / 5 |
+| Zona de ruido, 28 sesiones, banda 1,0 | +1,1 % | +1,2 % | 2 / 2 |
+| Zona de ruido, 28 sesiones, banda 1,5 | +0,9 % | -0,1 % | 2 / 2 |
+| Primera media hora | -3,3 % | -1,9 % | 29 / 29 |
+| Referencia: comprado toda la sesión | -5,2 % | -1,2 % | 30 / 30 |
+| Referencia: comprar y mantener | -8,3 % | -10,6 % | 1 / 1 |
+
+Ninguna variante supera a `intraday_long` con un intervalo del 95 % que excluya el cero.
+Estas fechas ya se han visto: con un histórico largo, el tramo final reservado debe terminar
+antes del 29 de octubre de 2026.
 
 ## Límites conocidos
 

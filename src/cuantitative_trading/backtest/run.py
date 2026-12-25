@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..strategies import IntradayLong, assert_causal, default_variants
+from ..strategies import IntradayLong, Strategy, assert_causal, default_variants
 from .costs import CostModel
 from .engine import RiskLimits, run_backtest, validate_bars
 from .stats import summarize
@@ -34,6 +34,17 @@ def split_holdout(bars: pd.DataFrame, fraction: float) -> pd.DataFrame:
     if keep < 1:
         raise ValueError("no quedan sesiones tras reservar el tramo final")
     return bars[days <= unique[keep - 1]]
+
+
+def common_sessions(
+    bars_by_symbol: dict[str, pd.DataFrame],
+) -> tuple[dict[str, pd.DataFrame], list[str]]:
+    """Deja solo las sesiones presentes en todos los símbolos; devuelve las quitadas."""
+    days = {s: set(b.index.normalize()) for s, b in bars_by_symbol.items()}
+    shared = set.intersection(*days.values())
+    dropped = sorted(set.union(*days.values()) - shared)
+    kept = {s: b[b.index.normalize().isin(list(shared))] for s, b in bars_by_symbol.items()}
+    return kept, [str(d.date()) for d in dropped]
 
 
 def buy_and_hold(bars: pd.DataFrame, costs: CostModel, capital: float) -> pd.Series:
@@ -58,8 +69,12 @@ def run(
     limits: RiskLimits,
     capital: float,
     holdout: float,
+    reliable_volume: bool = True,
+    strategies: list[Strategy] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Devuelve (rendimientos de variantes, rendimientos de referencias, resumen)."""
+    if strategies is None:
+        strategies = default_variants(bar_minutes, reliable_volume)
     variants, references, rows = {}, {}, []
     for symbol, all_bars in bars_by_symbol.items():
         validate_bars(all_bars)
@@ -73,7 +88,7 @@ def run(
 
         n = len(bars)
         cuts = sorted({max(1, n * k // 7 + k) for k in range(1, 7)})
-        for strategy in [ref, *default_variants(bar_minutes)]:
+        for strategy in [ref, *strategies]:
             assert_causal(strategy, bars, cuts)
             targets = strategy.targets(bars)
             row = {"symbol": symbol, "strategy": strategy.name}
@@ -113,16 +128,26 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--capital", type=float, default=100_000.0)
     parser.add_argument("--holdout", type=float, default=0.20)
+    parser.add_argument(
+        "--unreliable-volume",
+        action="store_true",
+        help="omite las variantes con VWAP (necesario con datos de Yahoo)",
+    )
     args = parser.parse_args(argv)
 
     paths = {s: args.bars / f"{s}.parquet" for s in args.symbols}
-    data = {s: pd.read_parquet(p) for s, p in paths.items()}
+    loaded = {s: pd.read_parquet(p) for s, p in paths.items()}
+    data, dropped = common_sessions(loaded)
     costs, limits = CostModel(), RiskLimits()
     variants, references, summary = run(
-        data, int(args.interval[:-1]), costs, limits, args.capital, args.holdout
+        data,
+        int(args.interval[:-1]),
+        costs,
+        limits,
+        args.capital,
+        args.holdout,
+        not args.unreliable_volume,
     )
-    if variants.isna().any().any():
-        raise SystemExit("Los símbolos no cubren las mismas sesiones; ejecútalos por separado.")
 
     args.out.mkdir(parents=True, exist_ok=True)
     variants.to_csv(args.out / "returns_variants.csv")
@@ -137,6 +162,8 @@ def main(argv: list[str] | None = None) -> None:
         "first_session": str(variants.index[0].date()),
         "last_session": str(variants.index[-1].date()),
         "holdout_fraction": args.holdout,
+        "sessions_dropped_not_shared": dropped,
+        "reliable_volume": not args.unreliable_volume,
         "variants_tested": variants.shape[1],
         "capital": args.capital,
         "costs": asdict(costs),

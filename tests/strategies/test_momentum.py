@@ -77,6 +77,16 @@ def test_no_trade_without_opening_bar():
     assert (targets[bars.index.normalize() == last] == 0).all()
 
 
+def test_hourly_bars():
+    bars = random_walk(20, minutes=60, seed=4, vol=0.003)
+    targets = NoiseAreaMomentum(60, lookback=5, check_minutes=60).targets(bars)
+    assert (targets != 0).any()
+    with pytest.raises(ValueError):
+        NoiseAreaMomentum(60)  # revisar cada 30 minutos exige barras más cortas
+    with pytest.raises(ValueError):
+        FirstHalfHourMomentum(60)
+
+
 def test_first_half_hour_rule():
     up = np.r_[np.full(6, 102.0), np.full(72, 95.0)]  # sube hasta las 10:00 y luego cae
     bars = pd.concat([day_bars("2024-01-02", [100] * 78), day_bars("2024-01-03", up)])

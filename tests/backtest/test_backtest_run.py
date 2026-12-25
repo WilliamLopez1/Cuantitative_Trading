@@ -2,8 +2,10 @@ import numpy as np
 import pandas as pd
 from synthetic_bars import random_walk
 
-from cuantitative_trading.backtest.run import main, split_holdout
+from cuantitative_trading.backtest import CostModel, RiskLimits
+from cuantitative_trading.backtest.run import common_sessions, main, run, split_holdout
 from cuantitative_trading.backtest.stats import summarize
+from cuantitative_trading.strategies import NoiseAreaMomentum
 
 
 def test_holdout_removes_last_sessions():
@@ -11,6 +13,33 @@ def test_holdout_removes_last_sessions():
     kept = split_holdout(bars, 0.2)
     assert kept.index.normalize().nunique() == 40
     assert kept.equals(bars.iloc[: len(kept)])
+
+
+def test_only_shared_sessions_are_kept():
+    full = random_walk(5)
+    days = full.index.normalize()
+    partial = full[days != days.unique()[2]]
+    kept, dropped = common_sessions({"SPY": partial, "QQQ": full})
+    assert dropped == ["2024-01-04"]
+    assert kept["QQQ"].index.equals(kept["SPY"].index)
+
+
+def test_unreliable_volume_skips_vwap_variants(tmp_path):
+    random_walk(50, minutes=30).to_parquet(tmp_path / "SPY.parquet")
+    args = ["--bars", str(tmp_path), "--interval", "30m", "--symbols", "SPY"]
+    main([*args, "--unreliable-volume", "--out", str(tmp_path / "o")])
+    columns = pd.read_csv(tmp_path / "o/returns_variants.csv", index_col="date").columns
+    assert len(columns) == 5 and not any("vwap" in c for c in columns)
+
+
+def test_run_accepts_other_strategies():
+    bars = random_walk(30, minutes=60)
+    chosen = [NoiseAreaMomentum(60, lookback=5, check_minutes=60)]
+    variants, _, summary = run(
+        {"SPY": bars}, 60, CostModel(), RiskLimits(), 1e5, 0.2, strategies=chosen
+    )
+    assert list(variants) == ["SPY_noise_L5_k1_vwap"]
+    assert len(summary) == 3
 
 
 def test_run_is_reproducible_and_matches_validation_format(tmp_path):

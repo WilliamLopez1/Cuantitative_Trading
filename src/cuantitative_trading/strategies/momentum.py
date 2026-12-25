@@ -93,6 +93,11 @@ class FirstHalfHourMomentum(Strategy):
 
     name = "first_half_hour"
 
+    def __init__(self, bar_minutes: int) -> None:
+        super().__init__(bar_minutes)
+        if 30 % bar_minutes:
+            raise ValueError("necesita barras de 30 minutos o menos")
+
     def targets(self, bars: pd.DataFrame) -> pd.Series:
         index = bars.index
         day = index.normalize()
@@ -111,15 +116,16 @@ class IntradayLong(Strategy):
         return pd.Series(1.0, index=bars.index, name="target")
 
 
-def default_variants(bar_minutes: int) -> list[Strategy]:
+def default_variants(bar_minutes: int, reliable_volume: bool = True) -> list[Strategy]:
     """Variantes fijadas ANTES de ver resultados. La primera es la principal.
 
+    Sin volumen fiable se omiten las que salen por VWAP, incluida la principal.
     Si añades una, cuéntala: la corrección por pruebas múltiples depende de ello.
     """
     noise = [
         NoiseAreaMomentum(bar_minutes, lookback, band, vwap_stop)
         for lookback in (14, 28)
         for band in (1.0, 1.5)
-        for vwap_stop in (True, False)
+        for vwap_stop in ((True, False) if reliable_volume else (False,))
     ]
     return [*noise, FirstHalfHourMomentum(bar_minutes)]

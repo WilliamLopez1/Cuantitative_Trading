@@ -18,8 +18,8 @@ class Strategy(ABC):
     name: str
 
     def __init__(self, bar_minutes: int) -> None:
-        if bar_minutes < 1 or 30 % bar_minutes:
-            raise ValueError("bar_minutes debe dividir 30 (1, 2, 3, 5, 6, 10, 15 o 30)")
+        if bar_minutes < 1 or 60 % bar_minutes:
+            raise ValueError("bar_minutes debe dividir 60 (por ejemplo 1, 5, 15, 30 o 60)")
         self.bar_minutes = bar_minutes
 
     @abstractmethod
