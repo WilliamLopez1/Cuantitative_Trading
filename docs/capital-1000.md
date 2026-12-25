@@ -49,3 +49,57 @@ uno sale de una fórmula fijada aquí, no de cuál ganó más:
 
 De cada nivel se muestra lo que habría pasado y, con la ganancia recortada, la probabilidad de perder en un
 año, la de tocar el límite en uno y en cinco años y el rango de dinero a cinco años.
+
+El plan de arriba se subió en el commit `142f66d`, antes de la primera ejecución.
+
+## Resultados: 2016-10-19 a 2025-10-28
+
+| Serie | Anual | 1000 USD acaban en | Peor caída | Sharpe | Exceso |
+|---|---|---|---|---|---|
+| `nucleo_1000` (principal) | 3,7 % | 1383 USD | 5,1 % | 0,84 | 0,57 [−0,01; 1,13] |
+| Con el doble de costos | 2,5 % | 1250 USD | 6,4 % | 0,59 | |
+| Con el triple de costos | 1,3 % | 1126 USD | 8,3 % | 0,33 | |
+| Con 1 USD por orden y acciones enteras | 0,0 % | 1001 USD | 6,1 % | 0,02 | |
+| Momentum solo con compras | 3,3 % | 1345 USD | 6,6 % | 0,74 | 0,55 [−0,06; 1,14] |
+| Retroceso con fracciones | 4,0 % | 1420 USD | 9,5 % | 0,55 | 0,31 [−0,22; 0,86] |
+| Comprar y mantener QQQ | 20,5 % | 5370 USD | 35,6 % | 0,93 | |
+
+**Veredicto: DESCARTADO por ahora.** El intervalo del exceso toca el cero por muy poco, y eso no basta. El
+validador también lo rechaza (Sharpe deflactado 0,73 con 105 intentos). Sin ventas en corto y con una
+entrada al día, el núcleo pasa de un 6,1 % a un 3,7 % anual. Una letra del Tesoro a 13 semanas dio de media
+un 2,3 % en el mismo periodo; aquí el efectivo sin usar no gana intereses.
+
+### Niveles de caída
+
+"Prudente" supone la mitad de la ganancia media histórica.
+
+| Límite | Mezcla | Pasado: anual | Pasado: peor caída | Prudente: anual | Prudente: 1000 USD a cinco años | Año con pérdida | Toca el límite en cinco años |
+|---|---|---|---|---|---|---|---|
+| 10 % | 60 % núcleo, 40 % efectivo | 2,2 % | 3,1 % | 1,1 % | 999 a 1114 USD | 28 % | 0,2 % |
+| 15 % | 95 % núcleo, 5 % QQQ fijo | 4,6 % | 5,5 % | 2,2 % | 1022 a 1217 USD | 24 % | 0,4 % |
+| 20 % | 85 % núcleo, 15 % QQQ fijo | 6,4 % | 6,8 % | 3,1 % | 1047 a 1292 USD | 22 % | 0,1 % |
+| 30 % | 70 % núcleo, 30 % QQQ fijo | 9,0 % | 10,6 % | 4,4 % | 1042 a 1455 USD | 23 % | 0,2 % |
+
+El rango va del percentil 10 al 90. La probabilidad de tocar el límite es baja porque la fórmula deja margen
+a propósito. Con mezclas más agresivas sube deprisa (probabilidad en cinco años, supuesto prudente):
+
+| Mezcla | 10 % | 15 % | 20 % | 30 % |
+|---|---|---|---|---|
+| Solo núcleo | 7 % | 1 % | 0 % | 0 % |
+| 75 % núcleo, 25 % QQQ fijo | 46 % | 8 % | 2 % | 0 % |
+| 50 % y 50 % | 97 % | 75 % | 32 % | 4 % |
+| 25 % núcleo, 75 % QQQ fijo | 100 % | 96 % | 81 % | 29 % |
+| Solo QQQ | 100 % | 99 % | 96 % | 60 % |
+
+- **Lo que sube la ganancia es QQQ, no el núcleo.** Los niveles de 20 y 30 % ganan más porque llevan más
+  bolsa comprada, no porque la estrategia sea mejor.
+- El historial de 2016 a 2025 no incluye una caída larga como la de 2000 a 2002, en la que QQQ perdió
+  alrededor del 80 %. Recortar la ganancia no lo compensa del todo: los riesgos de las mezclas con más QQQ
+  pueden estar subestimados.
+
+## Reproducir
+
+```bash
+python -m cuantitative_trading.backtest.small_account \
+    --bars /mnt/project-files/data/bars/alpaca/5m --out results/capital-1000
+```
