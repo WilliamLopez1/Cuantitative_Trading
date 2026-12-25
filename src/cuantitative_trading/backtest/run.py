@@ -11,17 +11,20 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, replace
 from pathlib import Path
 
 import pandas as pd
 
 from ..strategies import IntradayLong, Strategy, assert_causal, default_variants
+from .combine import core_and_active
 from .costs import CostModel
 from .engine import RiskLimits, run_backtest, validate_bars
 from .stats import summarize
 
 STRESS = (0.0, 1.0, 2.0, 3.0)
+CORE_WEIGHT = 0.5  # mitad y mitad, fijado antes de ver resultados
 
 
 def split_holdout(bars: pd.DataFrame, fraction: float) -> pd.DataFrame:
@@ -76,8 +79,13 @@ def run(
     holdout: float,
     reliable_volume: bool = True,
     strategies: list[Strategy] | None = None,
+    core_weight: float | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Devuelve (rendimientos de variantes, rendimientos de referencias, resumen)."""
+    """Devuelve (rendimientos de variantes, rendimientos de referencias, resumen).
+
+    Con `core_weight` añade una variante más: esa fracción comprada y mantenida y el
+    resto en la primera estrategia. Su referencia deja el resto en efectivo.
+    """
     if strategies is None:
         strategies = default_variants(bar_minutes, reliable_volume)
     variants, references, rows = {}, {}, []
@@ -124,6 +132,27 @@ def run(
                     "halted_on": result.halted_on,
                 }
             rows.append(row)
+
+        if core_weight is not None:
+            close = bars["close"].groupby(bars.index.normalize().tz_localize(None)).last()
+            label = f"core{core_weight * 100:g}"
+            cash = pd.Series(0.0, index=hold.index)
+            idle = core_and_active(hold, cash, close, core_weight, costs, capital)
+            references[f"{symbol}_{label}_cash"] = idle
+            rows.append({"symbol": symbol, "strategy": f"{label}_cash", **summarize(idle)})
+            targets = strategies[0].targets(bars)
+            row = {"symbol": symbol, "strategy": f"{label}_{strategies[0].name}"}
+            for factor in STRESS:
+                scaled = costs.scaled(factor)
+                active = run_backtest(bars, targets, scaled, limits, capital * (1 - core_weight))
+                core = buy_and_hold(bars, scaled, capital * core_weight)
+                mixed = core_and_active(core, active.returns, close, core_weight, scaled, capital)
+                if factor == 1.0:
+                    variants[f"{symbol}_{row['strategy']}"] = mixed
+                    row |= summarize(mixed, idle)
+                else:
+                    row[f"total_return_cost_x{factor:g}"] = (1 + mixed).prod() - 1
+            rows.append(row)
     return pd.DataFrame(variants), pd.DataFrame(references), pd.DataFrame(rows)
 
 
@@ -162,16 +191,22 @@ def main(argv: list[str] | None = None) -> None:
     costs, limits = CostModel(), RiskLimits()
     minutes, reliable = int(args.interval[:-1]), not args.unreliable_volume
     holdout = args.holdout
-    reserved = None
+    datasets = [data]
     if args.dev_end:
         holdout = 0.0
+        datasets = [{s: until(b, args.dev_end) for s, b in data.items()}]
         if args.reserved_end:
-            wide = {s: until(b, args.reserved_end) for s, b in data.items()}
-            reserved, _, _ = run(wide, minutes, costs, limits, args.capital, 0.0, reliable)
-        data = {s: until(b, args.dev_end) for s, b in data.items()}
-    variants, references, summary = run(
-        data, minutes, costs, limits, args.capital, holdout, reliable
-    )
+            datasets.append({s: until(b, args.reserved_end) for s, b in data.items()})
+    with ProcessPoolExecutor(len(datasets)) as pool:
+        jobs = [
+            pool.submit(
+                run, d, minutes, costs, limits, args.capital, holdout, reliable, None, CORE_WEIGHT
+            )
+            for d in datasets
+        ]
+        results = [job.result() for job in jobs]
+    variants, references, summary = results[0]
+    reserved = results[1][0] if len(results) > 1 else None
 
     args.out.mkdir(parents=True, exist_ok=True)
     variants.to_csv(args.out / "returns_variants.csv")
@@ -193,6 +228,7 @@ def main(argv: list[str] | None = None) -> None:
         "sessions_dropped_not_shared": dropped,
         "reliable_volume": not args.unreliable_volume,
         "variants_tested": variants.shape[1],
+        "core_weight": CORE_WEIGHT,
         "capital": args.capital,
         "costs": asdict(costs),
         "limits": asdict(limits),

@@ -29,7 +29,7 @@ def test_unreliable_volume_skips_vwap_variants(tmp_path):
     args = ["--bars", str(tmp_path), "--interval", "30m", "--symbols", "SPY"]
     main([*args, "--unreliable-volume", "--out", str(tmp_path / "o")])
     columns = pd.read_csv(tmp_path / "o/returns_variants.csv", index_col="date").columns
-    assert len(columns) == 5 and not any("vwap" in c for c in columns)
+    assert len(columns) == 6 and not any("vwap" in c for c in columns)
 
 
 def test_run_accepts_other_strategies():
@@ -50,7 +50,10 @@ def test_reserved_period_is_exported_but_not_summarized(tmp_path):
     dev = pd.read_csv(tmp_path / "o/returns_variants.csv", index_col="date")
     wide = pd.read_csv(tmp_path / "o/returns_variants_with_reserved.csv", index_col="date")
     assert dev.index[-1] == "2024-02-15" and wide.index[-1] == "2024-02-29"
-    pd.testing.assert_frame_equal(wide.loc[:"2024-02-15"], dev)
+    # Comprar y mantener vende el último día: solo ahí difiere la cartera mixta.
+    pd.testing.assert_frame_equal(wide.loc[:"2024-02-14"], dev.iloc[:-1])
+    single = [c for c in dev if "core" not in c]
+    pd.testing.assert_frame_equal(wide.loc[:"2024-02-15", single], dev[single])
     summary = pd.read_csv(tmp_path / "o/summary.csv")
     assert (summary["sessions"] == len(dev)).all()
 
@@ -73,7 +76,7 @@ def test_run_is_reproducible_and_matches_validation_format(tmp_path):
         assert (tmp_path / "a" / name).read_bytes() == (tmp_path / "b" / name).read_bytes()
 
     variants = pd.read_csv(tmp_path / "a/returns_variants.csv", index_col="date", parse_dates=True)
-    assert variants.shape == (40, 18)  # 9 variantes por símbolo, sin el 20 % final
+    assert variants.shape == (40, 20)  # 10 variantes por símbolo, sin el 20 % final
     assert variants.index.is_unique and variants.index.is_monotonic_increasing
     assert np.isfinite(variants.to_numpy()).all()
 

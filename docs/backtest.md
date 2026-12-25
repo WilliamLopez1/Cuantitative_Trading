@@ -22,7 +22,7 @@ Genera cuatro archivos. Con los mismos datos y código, el resultado es idéntic
 
 ## Qué se prueba
 
-Las 9 variantes por símbolo están fijadas en `default_variants` antes de ver resultados.
+Las 10 variantes por símbolo están fijadas antes de ver resultados, salvo donde se indica.
 
 - **Zona de ruido** (8 variantes; la principal es 14 sesiones, banda 1,0 y salida por VWAP):
   regla de [Zarattini, Aziz y Barbon (2024)](https://alexandria.unisg.ch/server/api/core/bitstreams/a99aba00-f967-49b3-aceb-f544dc386e0b/content).
@@ -30,6 +30,10 @@ Las 9 variantes por símbolo están fijadas en `default_variants` antes de ver r
   volatilidad y con costos por defecto más altos.
 - **Primera media hora** (1 variante): regla de
   [Gao, Han, Li y Zhou (2018)](https://econpapers.repec.org/RePEc:eee:jfinec:v:129:y:2018:i:2:p:394-414).
+
+- **Mitad y mitad** (1 variante): 50 % comprado y mantenido y 50 % en la regla principal, sin
+  apalancamiento, con reequilibrio anual. Se añadió después de ver los resultados de las otras
+  nueve, aunque el peso se fijó antes de probarla.
 
 Referencias: comprado toda la sesión cada día (`intraday_long`, mismos costos, sin paradas por pérdidas) y
 comprar y mantener (`buy_and_hold`, sin dividendos, por lo que subestima su rendimiento).
@@ -72,10 +76,25 @@ El año reservado (29 de octubre de 2025 a 28 de octubre de 2026) no se ha mirad
 - La variante principal no supera a `intraday_long` con un intervalo del 95 % que excluya el
   cero, ni en SPY ni en QQQ. Rinde menos que comprar y mantener.
 - Con costos dobles queda en -19,7 % (SPY) y +20,8 % (QQQ); con triples pierde en ambos.
-- Los intervalos no están corregidos por haber probado 18 variantes.
+- Los intervalos no están corregidos por haber probado 20 variantes.
 - La primera media hora se detuvo por la caída máxima del 20 % en 2018 (SPY) y 2019 (QQQ).
 - `intraday_long` no lleva paradas por pérdidas. En la primera versión sí las llevaba, se detenía
   en 2018 y la comparación favorecía a las estrategias; se corrigió tras ver esos resultados.
+
+### Crecimiento compuesto
+
+El motor reinvierte: cada operación se dimensiona con el capital acumulado hasta ese momento.
+
+| Neto de costos | SPY anual compuesto | SPY caída máxima | QQQ anual compuesto | QQQ caída máxima |
+|---|---|---|---|---|
+| Comprar y mantener | 13,4 % | 34,2 % | 19,6 % | 35,6 % |
+| Mitad comprar y mantener, mitad zona de ruido | 8,1 % | 20,9 % | 14,2 % | 15,0 % |
+| Mitad comprar y mantener, mitad efectivo | 7,0 % | 17,5 % | 10,5 % | 18,0 % |
+| Solo zona de ruido | 2,1 % | 13,7 % | 6,5 % | 12,8 % |
+
+Frente a dejar esa mitad en efectivo, la mejora diaria de QQQ es de 0,4 a 2,2 puntos básicos
+(95 %, sin corregir por pruebas múltiples); la de SPY no se distingue de cero. No se incluyen
+dividendos, intereses del efectivo ni impuestos.
 
 ## Primera ejecución con datos reales (Yahoo, 5 minutos)
 

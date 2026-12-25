@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
 import pandas as pd
 
@@ -16,6 +18,7 @@ def annual_sharpe(returns: np.ndarray, axis: int = -1) -> np.ndarray:
     return np.where(sd > 0, ratio, np.nan)
 
 
+@lru_cache(maxsize=1)
 def bootstrap_indices(n: int, samples: int, mean_block: int, seed: int) -> np.ndarray:
     """Bootstrap estacionario (Politis y Romano): bloques de longitud aleatoria."""
     rng = np.random.default_rng(seed)
@@ -24,6 +27,7 @@ def bootstrap_indices(n: int, samples: int, mean_block: int, seed: int) -> np.nd
     for t in range(1, n):
         restart = rng.random(samples) < 1 / mean_block
         out[:, t] = np.where(restart, rng.integers(n, size=samples), (out[:, t - 1] + 1) % n)
+    out.flags.writeable = False  # se comparte entre llamadas
     return out
 
 
