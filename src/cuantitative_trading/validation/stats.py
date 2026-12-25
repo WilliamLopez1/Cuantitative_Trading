@@ -52,9 +52,17 @@ def expected_max_sharpe(trial_sharpes: np.ndarray, n_trials: int) -> float:
 
 
 def deflated_sharpe(x: np.ndarray, trial_sharpes: np.ndarray, n_trials: int | None = None) -> float:
-    """Sharpe deflactado (Bailey y López de Prado, 2014)."""
+    """Sharpe deflactado (Bailey y López de Prado, 2014), con la dispersión acotada.
+
+    Sin ventaja, los Sharpe de los intentos se dispersan como mucho 1/sqrt(sesiones). Una
+    dispersión mayor viene de variantes que pierden de verdad, no de la suerte, y sin esta
+    cota probar reglas muy malas haría imposible aceptar una buena.
+    """
     n = len(trial_sharpes) if n_trials is None else n_trials
-    return probabilistic_sharpe(x, expected_max_sharpe(trial_sharpes, n))
+    threshold = expected_max_sharpe(trial_sharpes, n)
+    if threshold > 0:
+        threshold *= min(1.0, 1 / np.sqrt(len(x)) / np.std(trial_sharpes, ddof=1))
+    return probabilistic_sharpe(x, threshold)
 
 
 def optimal_block_length(x: np.ndarray) -> float:

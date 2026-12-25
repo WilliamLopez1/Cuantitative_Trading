@@ -35,6 +35,10 @@ Los umbrales están en `Criteria` y se fijan antes de ver los resultados.
 - **NO CONCLUYENTE**: faltan datos, o gana en el periodo reservado sin alcanzar el umbral.
 - **ACEPTAR**: supera todo. Habilita la prueba con dinero ficticio, no el uso de dinero real.
 
+El Sharpe deflactado se aparta de la fórmula publicada en un punto: la dispersión entre intentos se
+limita a la que produciría el azar, 1/√sesiones. Sin esa cota, probar variantes que pierden mucho
+subía el umbral hasta impedir que se aceptara una buena.
+
 Los intervalos usan bootstrap estacionario, que conserva la dependencia entre días. La probabilidad de
 sobreajuste (PBO) solo informa: también ronda el 50 % si todas las variantes son igual de buenas.
 
@@ -59,14 +63,16 @@ volatilidad agrupada y 500 repeticiones por caso. El Sharpe es anual y neto.
 |---|---|---|---|
 | Sin ventaja, 1 variante | 0.6 % | 1.0 % | 98.4 % |
 | Sin ventaja, 20 variantes | 0.0 % | 0.2 % | 99.8 % |
-| Sin ventaja, 100 variantes poco correlacionadas | 0.0 % | 0.0 % | 100.0 % |
+| Sin ventaja, 100 variantes poco correlacionadas | 0.0 % | 0.2 % | 99.8 % |
 | Pierde por costos (Sharpe -1), 20 variantes | 0.0 % | 0.0 % | 100.0 % |
 | Ventaja que desaparece al 80 % (Sharpe 2) | 9.0 % | 40.6 % | 50.4 % |
 | Ventaja real, Sharpe 1, 20 variantes | 21.4 % | 20.4 % | 58.2 % |
 | Ventaja real, Sharpe 2, 20 variantes | 74.4 % | 19.4 % | 6.2 % |
 | Ventaja real, Sharpe 3, 20 variantes | 95.6 % | 4.2 % | 0.2 % |
-| Una buena (Sharpe 2) entre 20 | 46.0 % | 11.4 % | 42.6 % |
-| Una buena (Sharpe 3) entre 20 | 93.4 % | 3.4 % | 3.2 % |
+| Una buena (Sharpe 2) entre 20 | 54.2 % | 13.4 % | 32.4 % |
+| Una buena (Sharpe 2) y 19 que pierden (Sharpe -2) | 53.2 % | 13.0 % | 33.8 % |
+| Una sin ventaja y 19 que pierden (Sharpe -2) | 0.0 % | 0.0 % | 100.0 % |
+| Una buena (Sharpe 3) entre 20 | 95.4 % | 3.6 % | 1.0 % |
 
 Es un filtro exigente: una ventaja real con Sharpe 1 solo se acepta una de cada cinco veces con cinco años de datos.
 Se reproduce con `python scripts/calibrate_validation.py --runs 500`.

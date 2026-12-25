@@ -23,6 +23,8 @@ SCENARIOS = {
     "Ventaja real, Sharpe 2, 20 variantes": dict(annual_sharpe=2.0),
     "Ventaja real, Sharpe 3, 20 variantes": dict(annual_sharpe=3.0),
     "Una buena (Sharpe 2) entre 20": dict(annual_sharpe=[2.0, *ONE_GOOD]),
+    "Una buena (Sharpe 2) y 19 que pierden (Sharpe -2)": dict(annual_sharpe=[2.0] + [-2.0] * 19),
+    "Una sin ventaja y 19 que pierden (Sharpe -2)": dict(annual_sharpe=[0.0] + [-2.0] * 19),
     "Una buena (Sharpe 3) entre 20": dict(annual_sharpe=[3.0, *ONE_GOOD]),
 }
 

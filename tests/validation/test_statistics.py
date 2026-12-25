@@ -11,6 +11,7 @@ from cuantitative_trading.validation.multiple_testing import (
 from cuantitative_trading.validation.simulate import simulated_returns
 from cuantitative_trading.validation.stats import (
     bootstrap_sharpe,
+    deflated_sharpe,
     expected_max_sharpe,
     max_drawdown,
     optimal_block_length,
@@ -37,6 +38,15 @@ def test_probabilistic_sharpe_matches_formula_and_penalizes_bad_tails():
     # Misma media y varianza, asimetría opuesta.
     assert probabilistic_sharpe(-x + shift) < probabilistic_sharpe(x + shift)
     assert probabilistic_sharpe(x) == pytest.approx(0.5)
+
+
+def test_real_losers_do_not_raise_the_luck_threshold():
+    x = simulated_returns(2500, 1, annual_sharpe=1.5, seed=2).to_numpy()[:, 0]
+    luck = np.random.default_rng(0).normal(0, 1 / np.sqrt(2500), 19)
+    mild = deflated_sharpe(x, np.append(luck * 3, sharpe(x)))
+    awful = deflated_sharpe(x, np.append(luck * 30, sharpe(x)))
+    assert awful == pytest.approx(mild, abs=0.01)
+    assert deflated_sharpe(x, luck) < probabilistic_sharpe(x)
 
 
 def test_expected_max_sharpe_matches_simulation():
