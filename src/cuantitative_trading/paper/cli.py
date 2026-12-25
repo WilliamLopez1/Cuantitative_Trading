@@ -2,7 +2,8 @@
 
     ct-paper demo --out runs/demo
     ct-paper start --bars DIR --interval 60m --live-from 2025-03-01 --out runs/real
-    ct-paper update runs/real
+    ct-paper update runs/real --whatsapp
+    ct-paper whatsapp-test
     ct-paper page runs/real runs/demo --out runs/resumen.html
 
 ``start`` usa las barras anteriores a --live-from como referencia, salvo que se indique
@@ -26,11 +27,12 @@ from ..strategies import NoiseAreaMomentum
 from .alerts import console_sink, file_sink
 from .baseline import STATUSES, Baseline
 from .config import PaperConfig
-from .engine import PaperEngine, load_state, save_state
+from .engine import PaperEngine, State, load_state, save_state
 from .monitor import Monitor
 from .report import build_report, write_page
 from .session import run_session
 from .synthetic import synthetic_bars
+from .whatsapp import WhatsApp, WhatsAppError, notify
 
 STRATEGIES = {"selector": RegimeSelector, "momentum": NoiseAreaMomentum}
 WARMUP = 20
@@ -74,7 +76,7 @@ def _reference(
     return Baseline.build(validation, past)
 
 
-def _simulate(folder: Path, meta: dict, bars, baseline: Baseline, state=None) -> None:
+def _simulate(folder: Path, meta: dict, bars, baseline: Baseline, state=None) -> State:
     strategy = STRATEGIES[meta["strategy_key"]](int(meta["interval"][:-1]))
     config = _config(meta)
     sinks = [console_sink(), file_sink(folder / "alerts.jsonl")]
@@ -93,6 +95,7 @@ def _simulate(folder: Path, meta: dict, bars, baseline: Baseline, state=None) ->
     write_page([report], folder / "index.html")
     print(f"{len(report['days'])} sesiones, capital {done.cash:,.2f} USD ficticios.")
     print(f"Vigilancia: {done.monitor['level']}. Resumen en {folder / 'index.html'}")
+    return done
 
 
 def _new_run(folder: Path, meta: dict, bars, baseline: Baseline) -> None:
@@ -158,8 +161,30 @@ def update(args) -> None:
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
     if meta["data"] == "synthetic" or meta["until"]:
         raise SystemExit("Esta simulación es histórica y ya terminó; empieza otra con «start».")
+    client = _whatsapp() if args.whatsapp else None  # si falta algo, falla antes de simular
     state = load_state(folder / "state.json")
-    _simulate(folder, meta, _load(meta), Baseline.load(folder / "baseline.json"), state)
+    seen = len(state.alerts)
+    done = _simulate(folder, meta, _load(meta), Baseline.load(folder / "baseline.json"), state)
+    if client:
+        try:
+            print(f"WhatsApp: {notify(client, done, folder / 'whatsapp.json', seen)} alertas.")
+        except WhatsAppError as error:
+            raise SystemExit(f"Simulación guardada, pero no se avisó: {error}") from None
+
+
+def _whatsapp() -> WhatsApp:
+    try:
+        return WhatsApp.from_env()
+    except WhatsAppError as error:
+        raise SystemExit(str(error)) from None
+
+
+def whatsapp_test(args) -> None:
+    try:
+        _whatsapp().send("Mensaje de prueba. Las alertas llegarán a este chat.")
+    except WhatsAppError as error:
+        raise SystemExit(str(error)) from None
+    print("WhatsApp aceptó el mensaje de prueba.")
 
 
 def page(args) -> None:
@@ -197,7 +222,11 @@ def main(argv: list[str] | None = None) -> None:
 
     p = commands.add_parser("update", help="procesa las barras nuevas")
     p.add_argument("folder", type=Path)
+    p.add_argument("--whatsapp", action="store_true", help="envía las alertas nuevas")
     p.set_defaults(run=update)
+
+    p = commands.add_parser("whatsapp-test", help="envía un mensaje de prueba")
+    p.set_defaults(run=whatsapp_test)
 
     p = commands.add_parser("page", help="une varias simulaciones en una página")
     p.add_argument("folders", type=Path, nargs="+")

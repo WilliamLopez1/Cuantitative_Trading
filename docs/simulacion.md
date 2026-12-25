@@ -1,7 +1,8 @@
 # Simulación, alertas y aviso de reentrenamiento
 
 Código en `src/cuantitative_trading/paper/`. Solo usa dinero ficticio: no contiene ningún conector
-con brókers. La página solo pide a internet su tipografía, de Google Fonts.
+con brókers. Solo sale a internet la página, para su tipografía de Google Fonts, y el envío por
+WhatsApp si lo activas.
 
 ## Uso
 
@@ -10,6 +11,7 @@ con brókers. La página solo pide a internet su tipografía, de Google Fonts.
 | `ct-paper demo --out DIR` | Ejemplo completo con barras inventadas y un cambio de mercado |
 | `ct-paper start --bars DIR --interval 60m --live-from FECHA --out DIR` | Empieza una simulación |
 | `ct-paper update DIR` | Procesa las barras nuevas desde la última ejecución |
+| `ct-paper update DIR --whatsapp` | Además, envía las alertas nuevas por WhatsApp |
 | `ct-paper page DIR... --out ARCHIVO` | Une varias simulaciones en una página |
 
 Cada carpeta guarda `state.json` (para continuar), `baseline.json` (la referencia), `alerts.jsonl`
@@ -62,9 +64,34 @@ Las filas de la ventaja cuentan solo los controles de resultados y caída.
 La conclusión práctica es que un cambio en los datos se ve pronto, pero perder la ventaja puede tardar
 más de un año en notarse. Que no haya aviso no demuestra que la estrategia siga funcionando.
 
+## Alertas por WhatsApp
+
+Usa la [API oficial de Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started).
+Las alertas llegan a un chat con el número de la aplicación, no con el tuyo.
+
+1. En el [panel de Meta](https://developers.facebook.com/apps), crea una aplicación con el caso de uso
+   de WhatsApp. Meta asigna un número de prueba. Añade tu teléfono como destinatario.
+2. Crea una plantilla llamada `alerta_simulacion`, categoría Utilidad, idioma Español (`es`), con este
+   texto: `Aviso de tu simulación de trading: {{1}} Es dinero ficticio.` Meta debe aprobarla.
+3. Crea un token permanente de usuario del sistema; el temporal caduca pronto.
+4. Guarda estas variables donde se ejecute el programa, nunca en el repositorio:
+
+| Variable | Contenido |
+|---|---|
+| `WHATSAPP_TOKEN` | El token |
+| `WHATSAPP_PHONE_NUMBER_ID` | Identificador del número de la aplicación |
+| `WHATSAPP_TO` | Tu número con código de país, solo cifras |
+| `WHATSAPP_TEMPLATE`, `WHATSAPP_LANGUAGE` | Opcionales, si usas otra plantilla o idioma |
+
+5. Comprueba con `ct-paper whatsapp-test`.
+
+Solo se envían avisos y alertas importantes, juntos en un mensaje por ejecución. Las simulaciones
+históricas nunca envían nada. Si un envío falla, se reintenta en la siguiente ejecución. Meta
+[cobra por mensaje entregado](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)
+de este tipo, según el país.
+
 ## Supuestos por confirmar
 
 - SPY y QQQ, 100 000 USD ficticios, costos tipo IBKR Pro y límite diario del 1 %.
 - 10 % de falsos avisos al año. Bajarlo retrasa también los avisos correctos.
-- Las alertas van a un archivo y a la terminal. Falta elegir cómo llegan al teléfono.
 - Las barras inventadas de `demo` favorecen la tendencia a propósito: no dicen nada del mercado real.
