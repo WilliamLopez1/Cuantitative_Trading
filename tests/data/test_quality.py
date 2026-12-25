@@ -97,10 +97,10 @@ def test_empty_bars_fail(make_bars):
     assert "sin datos" in errors(run(make_bars().iloc[:0]))
 
 
-def test_daily_close_gap_on_volatile_day_is_a_warning(make_bars):
+def test_isolated_daily_close_gap_is_a_warning_unless_large(make_bars):
     bars = make_bars()
-    bars.loc["2026-12-01 12:00", "high"] *= 1.10
     daily = bars["close"].groupby(bars.index.date).last()
-    daily.loc[pd.Timestamp("2026-12-01").date()] *= 1.011
-    report = run(bars, daily)
-    assert report.ok and "cierre diario" in warnings(report)
+    day = pd.Timestamp("2026-12-01").date()
+    report = run(bars, daily.where(daily.index != day, daily * 1.03))
+    assert report.ok and warnings(report) == {"cierre diario"}
+    assert errors(run(bars, daily.where(daily.index != day, daily * 1.06))) == {"cierre diario"}

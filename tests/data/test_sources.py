@@ -57,10 +57,12 @@ def test_alpaca_paginates_and_asks_for_split_adjustment(monkeypatch):
     assert second["page_token"] == "x"
 
 
-def test_alpaca_needs_keys(monkeypatch):
+def test_alpaca_explains_rejected_access(monkeypatch):
     monkeypatch.delenv("APCA_API_KEY_ID", raising=False)
+    session = FakeSession([FakeResponse("no", status=401)])
     with pytest.raises(DataSourceError, match="APCA_API_KEY_ID"):
-        AlpacaSource(FakeSession([]))
+        AlpacaSource(session).fetch("SPY", "5m", ts("2026-12-01 09:30"), ts("2026-12-01 16:00"))
+    assert "APCA-API-KEY-ID" not in session.headers
 
 
 def yahoo_page(times, closes):
