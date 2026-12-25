@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import pandas as pd
@@ -85,7 +85,10 @@ def run(
         validate_bars(all_bars)
         bars = split_holdout(all_bars, holdout)
         ref = IntradayLong(bar_minutes)
-        base = run_backtest(bars, ref.targets(bars), costs, limits, capital)
+        # Sin paradas por pérdidas: una referencia detenida en 2018 sería casi efectivo y
+        # haría parecer mejores a las estrategias.
+        ref_limits = replace(limits, max_daily_loss=None, max_drawdown=None)
+        base = run_backtest(bars, ref.targets(bars), costs, ref_limits, capital)
         hold = buy_and_hold(bars, costs, capital)
         references[f"{symbol}_{ref.name}"] = base.returns
         references[f"{symbol}_buy_and_hold"] = hold
@@ -97,8 +100,9 @@ def run(
             assert_causal(strategy, bars, cuts)
             targets = strategy.targets(bars)
             row = {"symbol": symbol, "strategy": strategy.name}
+            used = ref_limits if strategy is ref else limits
             for factor in STRESS:
-                result = run_backtest(bars, targets, costs.scaled(factor), limits, capital)
+                result = run_backtest(bars, targets, costs.scaled(factor), used, capital)
                 if factor != 1.0:
                     row[f"total_return_cost_x{factor:g}"] = (
                         result.daily["equity"].iloc[-1] / capital - 1

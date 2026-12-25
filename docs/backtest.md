@@ -31,7 +31,7 @@ Las 9 variantes por símbolo están fijadas en `default_variants` antes de ver r
 - **Primera media hora** (1 variante): regla de
   [Gao, Han, Li y Zhou (2018)](https://econpapers.repec.org/RePEc:eee:jfinec:v:129:y:2018:i:2:p:394-414).
 
-Referencias: comprado toda la sesión cada día (`intraday_long`, mismos costos y límites) y
+Referencias: comprado toda la sesión cada día (`intraday_long`, mismos costos, sin paradas por pérdidas) y
 comprar y mantener (`buy_and_hold`, sin dividendos, por lo que subestima su rendimiento).
 
 ## Cómo se evita la información futura
@@ -57,6 +57,26 @@ comprar y mantener (`buy_and_hold`, sin dividendos, por lo que subestima su rend
 | Pérdida diaria máxima | 1 % | Elección prudente |
 | Caída máxima | 20 %, deja de operar | Elección prudente |
 
+## Resultados con histórico largo (Alpaca, 5 minutos)
+
+Desarrollo: 2.469 sesiones, del 4 de enero de 2016 al 28 de octubre de 2025, netas de costos.
+El año reservado (29 de octubre de 2025 a 28 de octubre de 2026) no se ha mirado.
+
+| Estrategia | SPY total | SPY Sharpe (95 %) | QQQ total | QQQ Sharpe (95 %) |
+|---|---|---|---|---|
+| Zona de ruido principal (14, 1,0, VWAP) | +22,8 % | 0,36 (-0,22 a 0,91) | +85,8 % | 0,84 (0,33 a 1,36) |
+| Primera media hora | -19,3 % | -1,20 (-2,12 a -0,44) | -19,5 % | -0,94 (-1,75 a -0,18) |
+| Referencia: comprado toda la sesión | -4,8 % | 0,03 (-0,51 a 0,56) | +0,7 % | 0,09 (-0,46 a 0,61) |
+| Referencia: comprar y mantener | +242,2 % | 0,78 (0,20 a 1,44) | +477,9 % | 0,91 (0,34 a 1,53) |
+
+- La variante principal no supera a `intraday_long` con un intervalo del 95 % que excluya el
+  cero, ni en SPY ni en QQQ. Rinde menos que comprar y mantener.
+- Con costos dobles queda en -19,7 % (SPY) y +20,8 % (QQQ); con triples pierde en ambos.
+- Los intervalos no están corregidos por haber probado 18 variantes.
+- La primera media hora se detuvo por la caída máxima del 20 % en 2018 (SPY) y 2019 (QQQ).
+- `intraday_long` no lleva paradas por pérdidas. En la primera versión sí las llevaba, se detenía
+  en 2018 y la comparación favorecía a las estrategias; se corrigió tras ver esos resultados.
+
 ## Primera ejecución con datos reales (Yahoo, 5 minutos)
 
 30 sesiones, del 29 de octubre al 11 de diciembre de 2026, netas de costos. **No es
@@ -70,7 +90,7 @@ que sus variantes operaron entre 2 y 9 días.
 | Zona de ruido, 28 sesiones, banda 1,0 | +1,1 % | +1,2 % | 2 / 2 |
 | Zona de ruido, 28 sesiones, banda 1,5 | +0,9 % | -0,1 % | 2 / 2 |
 | Primera media hora | -3,3 % | -1,9 % | 29 / 29 |
-| Referencia: comprado toda la sesión | -5,2 % | -1,2 % | 30 / 30 |
+| Referencia: comprado toda la sesión (con paradas por pérdidas) | -5,2 % | -1,2 % | 30 / 30 |
 | Referencia: comprar y mantener | -8,3 % | -10,6 % | 1 / 1 |
 
 Ninguna variante supera a `intraday_long` con un intervalo del 95 % que excluya el cero.
