@@ -81,6 +81,8 @@ Se reproduce con `python scripts/calibrate_validation.py --runs 500`.
 
 - No detecta errores del backtest: si las señales usan información futura o los costos son
   demasiado bajos, el validador lo toma por ventaja.
+- Compara con no operar. Si una variante mantiene parte del capital invertida en el mercado, resta antes
+  esa misma exposición; de lo contrario se toma la subida del mercado por ventaja.
 - El walk-forward elige entre variantes ya calculadas. Un modelo que se ajusta a los datos debe
   reentrenarse en cada tramo con `walk_forward_splits`.
 - Una ventaja que desaparece justo antes del periodo reservado aún puede pasar por suerte cerca de
