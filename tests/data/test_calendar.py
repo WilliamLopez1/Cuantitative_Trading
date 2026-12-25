@@ -1,0 +1,41 @@
+import pandas as pd
+
+from cuantitative_trading.data.calendar import (
+    closed_sessions,
+    expected_index,
+    in_regular_session,
+    sessions,
+)
+
+
+def test_normal_session_has_390_minutes():
+    index = expected_index(sessions("2026-12-01", "2026-12-01"), "1m")
+    assert len(index) == 390
+    assert str(index[0]) == "2026-12-01 09:30:00-05:00"
+    assert str(index[-1]) == "2026-12-01 15:59:00-05:00"
+
+
+def test_holiday_weekend_and_early_close():
+    table = sessions("2026-11-26", "2026-11-29")  # Acción de Gracias a domingo
+    assert [str(day.date()) for day in table.index] == ["2026-11-27"]
+    assert len(expected_index(table, "5m")) == 42  # cierra a las 13:00
+
+
+def test_opening_hour_survives_daylight_saving_change():
+    index = expected_index(sessions("2026-03-06", "2026-03-09"), "5m")
+    opens = index[index.strftime("%H:%M") == "09:30"]
+    assert [stamp.utcoffset().total_seconds() / 3600 for stamp in opens] == [-5, -4]
+
+
+def test_open_session_is_not_closed():
+    now = pd.Timestamp("2026-12-02 12:00", tz="America/New_York")
+    table = closed_sessions("2026-12-01", "2026-12-02", now)
+    assert [str(day.date()) for day in table.index] == ["2026-12-01"]
+
+
+def test_in_regular_session_excludes_close_and_holidays():
+    table = sessions("2026-11-25", "2026-11-27")
+    index = pd.DatetimeIndex(
+        ["2026-11-25 09:29", "2026-11-25 09:30", "2026-11-26 10:00", "2026-11-27 13:00"]
+    ).tz_localize("America/New_York")
+    assert in_regular_session(index, table).tolist() == [False, True, False, False]
