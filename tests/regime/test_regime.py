@@ -10,7 +10,7 @@ from cuantitative_trading.regime import (
     RegimeSelector,
     selector_variants,
 )
-from cuantitative_trading.regime.run import main, state_evidence
+from cuantitative_trading.regime.run import common_sessions, main, state_evidence
 from cuantitative_trading.strategies import assert_causal
 
 from ..backtest.synthetic_bars import day_bars, random_walk
@@ -120,3 +120,16 @@ def test_command_writes_everything_and_hides_the_holdout(tmp_path):
     assert returns.shape == (40, 16) and returns.notna().all().all()
     assert json.loads((out / "manifest.json").read_text())["variants_tested"] == 16
     assert (out / "states.csv").exists()
+
+
+def test_common_sessions_drops_days_missing_in_any_symbol():
+    full = random_walk(5, minutes=30)
+    days = full.index.normalize()
+    shared = common_sessions({"AAA": full, "BBB": full[days != days.unique()[2]]})
+    assert shared["AAA"].index.equals(shared["BBB"].index)
+    assert shared["AAA"].index.normalize().nunique() == 4
+
+
+def test_vwap_option_reaches_the_selector():
+    names = [s.by_state[MarketState.TREND].name for s in selector_variants(5, vwap=True)]
+    assert names == ["noise_L14_k1_vwap"] * 2

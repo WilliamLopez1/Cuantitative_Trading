@@ -36,6 +36,13 @@ def before(bars: pd.DataFrame, limit: pd.Timestamp) -> pd.DataFrame:
     return kept
 
 
+def common_sessions(data: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """Deja solo las sesiones presentes en todos los símbolos."""
+    days = [set(bars.index.normalize()) for bars in data.values()]
+    shared = pd.DatetimeIndex(sorted(set.intersection(*days)))
+    return {s: bars[bars.index.normalize().isin(shared)] for s, bars in data.items()}
+
+
 def _ratio_interval(
     value: np.ndarray, weight: np.ndarray, samples: int = 5000
 ) -> tuple[float, float, float]:
@@ -99,17 +106,22 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--capital", type=float, default=100_000.0)
     parser.add_argument("--holdout-start", default=HOLDOUT_START, help="AAAA-MM-DD")
+    parser.add_argument(
+        "--vwap",
+        action="store_true",
+        help="momentum con salida por VWAP; exige volumen fiable (Alpaca sí, Yahoo no)",
+    )
     args = parser.parse_args(argv)
 
     minutes = int(args.interval[:-1])
     paths = {s: args.bars / f"{s}.parquet" for s in args.symbols}
     limit = pd.Timestamp(args.holdout_start, tz="America/New_York")
-    data = {s: before(pd.read_parquet(p), limit) for s, p in paths.items()}
+    data = common_sessions({s: before(pd.read_parquet(p), limit) for s, p in paths.items()})
     costs, limits = CostModel(), RiskLimits()
     strategies = [
-        *selector_variants(minutes),
+        *selector_variants(minutes, args.vwap),
         *reversion_variants(minutes),
-        default_momentum(minutes),
+        default_momentum(minutes, args.vwap),
     ]
     variants, references, summary = run(
         data, minutes, costs, limits, args.capital, holdout=0.0, strategies=strategies
@@ -120,7 +132,7 @@ def main(argv: list[str] | None = None) -> None:
         [
             state_evidence(bars, selector).assign(symbol=symbol, selector=selector.name)
             for symbol, bars in data.items()
-            for selector in selector_variants(minutes)
+            for selector in selector_variants(minutes, args.vwap)
         ]
     ).set_index(["symbol", "selector", "state"])
 
@@ -139,6 +151,7 @@ def main(argv: list[str] | None = None) -> None:
         "first_session": str(variants.index[0].date()),
         "last_session": str(variants.index[-1].date()),
         "holdout_start": args.holdout_start,
+        "vwap": args.vwap,
         "variants_tested": variants.shape[1],
         "capital": args.capital,
         "costs": asdict(costs),
