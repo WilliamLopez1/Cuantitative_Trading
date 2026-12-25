@@ -128,6 +128,8 @@ class Trades:
     """Vector de cada operación, y a continuación su sesión de cierre y su resultado."""
     closed: np.ndarray
     result: np.ndarray
+    units: np.ndarray
+    """Unidades de precio que se tienen durante la sesión, por unidad de riesgo; cero si no hay."""
 
 
 def settle(position, size, night, session, roll, cost, late: bool = False) -> Trades:
@@ -158,6 +160,7 @@ def settle(position, size, night, session, roll, cost, late: bool = False) -> Tr
         daily -= cost * (opened / held_risk + np.where(ends, 1 / gone_risk, 0.0))
         daily -= np.where(kept & (roll > 0), 2 * cost / held_risk, 0.0)
         daily = np.nan_to_num(daily)
+    units = np.nan_to_num(np.where(now, 1 / held_risk, 0.0))
     total = np.cumsum(daily, axis=0)
     prior = np.vstack([np.zeros((1, daily.shape[1])), total[:-1]])
     owner, closed = np.nonzero(ends.T)
@@ -169,4 +172,4 @@ def settle(position, size, night, session, roll, cost, late: bool = False) -> Tr
         - np.r_[0, np.cumsum(np.bincount(first_owner, minlength=daily.shape[1]))][first_owner]
     )
     first = first[order < counts[first_owner]]
-    return Trades(daily, owner, closed, total[closed, owner] - prior[first, owner])
+    return Trades(daily, owner, closed, total[closed, owner] - prior[first, owner], units)

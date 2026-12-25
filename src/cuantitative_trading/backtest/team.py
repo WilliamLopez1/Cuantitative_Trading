@@ -22,7 +22,7 @@ import pandas as pd
 
 from .futures import CONTRACTS, SPREADS, VOLATILITY, load_changes, side_costs
 from .stats import annual_sharpe, summarize
-from .trend import yahoo_daily
+from .trend import file_name, yahoo_daily
 from .vectors import LIBRARY, Trades, hold, long_signals, settle, volatility
 
 FIRST_YEAR = 2006
@@ -226,6 +226,7 @@ class Portfolio:
     off: dict[int, int]
     parts: np.ndarray
     """Contribución diaria de cada vector, ya escalada."""
+    scaled_weights: np.ndarray
 
 
 def run_process(
@@ -274,7 +275,68 @@ def run_process(
         equity *= 1 + out[t]
         peak = max(peak, equity)
     returns = pd.Series(out[live], index=u.index[live])
-    return Portfolio(returns, pd.DataFrame(table), off, parts[live] * scale[live, None])
+    return Portfolio(
+        returns,
+        pd.DataFrame(table),
+        off,
+        parts[live] * scale[live, None],
+        weight[live] * scale[live, None],
+    )
+
+
+ETFS = tuple(
+    k for k in CONTRACTS if CONTRACTS[k].group not in ("agrícolas",) and k not in ("HO=F",)
+) + ("ZC=F", "ZS=F", "ZW=F", "SB=F", VOLATILITY)
+"""Mercados con un ETF que se puede comprar. No hay de ganado, cerdo, café, algodón ni jugo."""
+
+
+def last_prices(prices: Path, columns: list[str]) -> pd.DataFrame:
+    """Precio sin ajustar de cada mercado, para medir cuánto dinero ocupa una posición."""
+    out = {
+        k: pd.read_parquet(prices / f"{file_name(k)}.parquet")["close"].clip(lower=1e-9)
+        for k in columns
+    }
+    if VOLATILITY in out:
+        out[VOLATILITY] = out[VOLATILITY] * 0 + 1  # ya se trabaja con rendimientos
+    return pd.DataFrame(out)
+
+
+def contracts_needed(u: Universe, book: Portfolio) -> pd.DataFrame:
+    """Capital con el que cada vector del último año llega a operar un contrato, el más pequeño."""
+    vol = volatility(u.night + u.session)[-1]
+    weights = book.weights.iloc[:, -1].dropna()
+    rows = []
+    for vector, weight in weights.items():
+        market, logic, side = u.names[vector]
+        if market not in CONTRACTS:
+            continue
+        contract = CONTRACTS[market]
+        risk = vol[u.markets.index(market)] * (contract.micro or contract.multiplier)
+        # Exposición completa, sin freno: el caso que menos capital exige.
+        share = weight * TARGET / np.sqrt(252)
+        rows.append((market, logic, side, risk, risk / share))
+    return pd.DataFrame(rows, columns=["market", "logic", "side", "daily_risk", "capital"])
+
+
+def small_account(changes: dict[str, pd.DataFrame], prices: Path) -> pd.Series:
+    """El mismo proceso con lo que admite una cuenta de 1000 USD: ETF, solo comprar, sin deuda.
+
+    Es una aproximación: usa el futuro en lugar del ETF y no descuenta su comisión de gestión.
+    """
+    u = universe({k: v[[c for c in v if c in ETFS]] for k, v in changes.items()})
+    found = evidence(u)
+    sides = np.array([s == "largo" and m not in SPREADS for m, _, s in u.names])
+    blocked = replace(
+        found,
+        bare=replace(found.bare, result=np.where(sides[found.bare.owner], found.bare.result, -1.0)),
+    )
+    book = run_process(u, blocked)
+    level = last_prices(prices, [m for m in u.markets if m not in SPREADS])
+    level = level.reindex(u.index).ffill().reindex(columns=u.markets).to_numpy()
+    live = u.index.isin(book.returns.index)
+    ratio = book.scaled_weights * found.base.units[live] * np.tile(level[live], 2 * len(LIBRARY))
+    invested = np.nansum(ratio, axis=1)
+    return book.returns / np.maximum(1, invested)
 
 
 def shuffled(changes: dict[str, pd.DataFrame], seed: int) -> dict[str, pd.DataFrame]:
@@ -304,8 +366,9 @@ def shuffled(changes: dict[str, pd.DataFrame], seed: int) -> dict[str, pd.DataFr
     }
 
 
-def permuted_sharpes(prices: Path, seed: int) -> dict[str, float]:
-    u = universe(shuffled(load_changes(prices), seed))
+def permuted_sharpes(prices: Path, exclude: list[str], seed: int) -> dict[str, float]:
+    changes = {k: v.drop(columns=exclude) for k, v in load_changes(prices).items()}
+    u = universe(shuffled(changes, seed))
     found = evidence(u)
     return {
         k: float(annual_sharpe(run_process(u, found, **o).returns.to_numpy()))
@@ -315,7 +378,7 @@ def permuted_sharpes(prices: Path, seed: int) -> dict[str, float]:
 
 def run(args: argparse.Namespace) -> None:
     args.out.mkdir(parents=True, exist_ok=True)
-    u = universe(load_changes(args.prices))
+    u = universe({k: v.drop(columns=args.exclude) for k, v in load_changes(args.prices).items()})
     found = evidence(u)
     books = {k: run_process(u, found, **o) for k, o in PROCESSES.items()}
     double = replace(found, base=simulate(u, cost_factor=2))
@@ -356,17 +419,25 @@ def run(args: argparse.Namespace) -> None:
     pd.DataFrame({"factor": full, "trades": count}, index=names).to_csv(args.out / "vectors.csv")
     yearly = main.returns.groupby(main.returns.index.year).apply(lambda r: (1 + r).prod() - 1)
     yearly.to_csv(args.out / "yearly.csv")
+    contracts_needed(u, main).to_csv(args.out / "capital.csv", index=False)
+    small = small_account(load_changes(args.prices), args.prices)
+    small.rename("return").rename_axis("date").to_csv(args.out / "returns_small_account.csv")
+    print(json.dumps(summarize(small), indent=1))
     print(summary.round(3).T.to_string())
     print(yearly.round(3).to_string())
 
 
 def permute(args: argparse.Namespace) -> None:
     args.out.mkdir(parents=True, exist_ok=True)
+    saved = args.out / "permutations.csv"
+    # La fila n usa la semilla n: una ejecución interrumpida o corta se puede ampliar.
+    table = pd.read_csv(saved) if saved.exists() else pd.DataFrame()
     with ProcessPoolExecutor(args.workers) as pool:
-        draws = list(pool.map(partial(permuted_sharpes, args.prices), range(args.runs)))
-    pd.DataFrame(draws).to_csv(args.out / "permutations.csv", index=False)
+        seeds = range(len(table), args.runs)
+        draws = list(pool.map(partial(permuted_sharpes, args.prices, args.exclude), seeds))
+    table = pd.concat([table, pd.DataFrame(draws)], ignore_index=True)
+    table.to_csv(saved, index=False)
     summary = pd.read_csv(args.out / "summary.csv").set_index("name")["sharpe"]
-    table = pd.DataFrame(draws)
     result = {
         k: {
             "sharpe": float(summary[k]),
@@ -387,6 +458,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path)
     parser.add_argument("--runs", type=int, default=300)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--exclude", nargs="*", default=[], help="mercados que no se usan")
     args = parser.parse_args()
     if args.action == "download":
         yahoo_daily(args.prices, [*CONTRACTS, VOLATILITY])

@@ -91,3 +91,67 @@ este proyecto. Los demás mercados y pares, no.
 
 Qué capital haría falta para operar la cartera con los contratos más pequeños, y qué queda con 1000 USD en ETF,
 solo comprando y sin apalancamiento.
+
+El plan de arriba se subió en el commit `e839744`, antes de la primera ejecución con datos reales. Antes solo se
+habían usado datos barajados, para comprobar el código.
+
+## Resultados: 2006 a 2025-10-28, siempre en años que la elección no vio
+
+| Cartera | Anual sobre el efectivo | Sharpe [95 %] | Peor caída | Sharpe medio en mercados barajados | p |
+|---|---|---|---|---|---|
+| `equipo` (**principal**) | 6,6 % | 0,85 [0,39; 1,30] | 13,1 % | 0,26 | 0,002 |
+| `equipo_pesos_iguales` | 4,6 % | 0,63 [0,18; 1,07] | 14,4 % | 0,35 | 0,060 |
+| `todos_sin_elegir` | −4,5 % | −1,69 | 60,3 % | −1,92 | 0,17 |
+
+| Criterio | Resultado | ¿Cumple? |
+|---|---|---|
+| 1. Intervalo sobre cero | Desde 0,39 | Sí |
+| 2. Contra 500 mercados barajados | p = 0,002 | Sí |
+| 3. Dos mitades | 0,59 y 1,11 | Sí |
+| 4. Doble de costos; un día tarde | 0,61; 0,56 | Sí |
+| Validador con 112 intentos | Sharpe deflactado 0,88 (pide 0,95). Pasa SPA y walk-forward | **No** |
+
+**Veredicto: CANDIDATA, no aprobada.** Es la primera prueba del proyecto que cumple todos los criterios previos.
+
+- De media se eligen 62 de 496 vectores. En los años siguientes, los elegidos ganan 1,22 USD por dólar perdido y
+  los rechazados 0,92: los filtros separan de verdad.
+- 16 de 20 años terminan en positivo. El peor es 2018, con −5,4 %. La correlación con el S&P 500 es 0,25.
+
+## Análisis posterior: de dónde sale la ganancia
+
+No estaba en el plan y no cambia el veredicto, pero sí la confianza que merece.
+
+| Cartera | Sharpe [95 %] | p contra barajados |
+|---|---|---|
+| Completa | 0,85 | 0,002 |
+| Sin cerdo | 0,52 [0,09; 0,95] | |
+| Sin ganado vivo | 0,63 [0,18; 1,09] | |
+| **Sin ninguno de los dos** | **0,31 [−0,13; 0,75]** | **0,35** (200 barajados) |
+| Completa, con seis veces el costo en esos dos | 0,52 [0,09; 0,96] | |
+
+- **Cerdo y ganado vivo aportan el 71 %** de la ganancia. Sin ellos la cartera no se distingue del azar. Quitar
+  cualquier otro grupo deja el Sharpe entre 0,63 y 0,99.
+- No parece un error de los datos: el día del cambio de contrato no aporta ganancia, y la tendencia del cerdo
+  sigue dando 1,01 de Sharpe bruto entrando cinco sesiones tarde. Pero buena parte se gana en las últimas 20
+  sesiones de cada contrato, cuando se negocia menos. Falta confirmarlo con datos de cada vencimiento.
+- Las rupturas aportan el 93 %; los rebotes, el 9 %; los golpes restan un 2 %.
+- **La defensa no funciona:** el lado vendedor aporta el 1 % y baja el Sharpe de 0,92 a 0,85.
+
+## Qué se puede operar
+
+- **Diseño completo:** con los contratos más pequeños que cotizan, la mitad de los vectores de 2025 necesita más
+  de 445 000 USD para operar un contrato, y los de cerdo y ganado entre 190 000 y 1 000 000 USD.
+- **Con 1000 USD:** el mismo proceso en los mercados con ETF, solo comprando y sin deuda, da un 2,9 % anual sobre
+  el efectivo, Sharpe 0,54 [0,09; 0,98] y caída del 12,5 %. **No supera al azar** (p = 0,30 con 200 barajados):
+  sale sobre todo de haber estado comprado. No hay ETF de cerdo ni de ganado, que son los que ganan. El cálculo
+  usa el futuro como sustituto y no descuenta la comisión de los ETF.
+
+## Reproducir
+
+```bash
+python -m cuantitative_trading.backtest.team download --prices data/daily/futuros
+python -m cuantitative_trading.backtest.team run --prices data/daily/futuros --out results/equipo
+python -m cuantitative_trading.backtest.team permute --prices data/daily/futuros --out results/equipo --runs 500
+```
+
+`--exclude LE=F HE=F` repite el análisis sin ganado ni cerdo.
