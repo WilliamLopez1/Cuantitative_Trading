@@ -39,13 +39,11 @@ class AlpacaSource:
 
     def __init__(self, session: requests.Session | None = None, feed: str = "sip"):
         key, secret = os.environ.get("APCA_API_KEY_ID"), os.environ.get("APCA_API_SECRET_KEY")
-        if not key or not secret:
-            raise DataSourceError(
-                "Faltan APCA_API_KEY_ID y APCA_API_SECRET_KEY en las variables de entorno"
-            )
         self.feed = feed
         self.session = session or requests.Session()
-        self.session.headers.update({"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret})
+        # Sin variables se envía la petición igualmente: en la nube, el proxy añade las claves.
+        if key and secret:
+            self.session.headers.update({"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret})
 
     def max_history(self, interval):
         if interval == "60m":
@@ -81,7 +79,15 @@ class AlpacaSource:
         }
         rows = []
         while True:
-            page = get_json(self.session, self.url, params)
+            try:
+                page = get_json(self.session, self.url, params)
+            except DataSourceError as error:
+                if error.status not in (401, 403):
+                    raise
+                raise DataSourceError(
+                    "Alpaca rechazó el acceso. Revisa APCA_API_KEY_ID y APCA_API_SECRET_KEY. "
+                    f"{error}"
+                ) from error
             rows += (page.get("bars") or {}).get(symbol, [])
             if not page.get("next_page_token"):
                 return rows

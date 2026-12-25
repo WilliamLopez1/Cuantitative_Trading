@@ -18,9 +18,9 @@ MAX_MISSING_PER_SESSION = 0.02
 MAX_OVERNIGHT_MOVE = 0.30
 # Diferencia máxima entre el último precio intradía y el cierre diario de la fuente.
 MAX_DAILY_CLOSE_DIFF = 0.01
-# En días muy volátiles la subasta de cierre se aleja más del último precio. Hasta esta
-# fracción del rango del día es un aviso; un ajuste erróneo la supera con mucho.
-MAX_CLOSE_DIFF_IN_RANGE = 0.25
+# La subasta de cierre puede alejarse más un día suelto de pánico; un ajuste erróneo, en
+# cambio, afecta a sesiones seguidas. Por encima de este límite es un error aunque sea un día.
+MAX_ISOLATED_CLOSE_DIFF = 0.05
 # Rentabilidad de una barra, en desviaciones robustas (MAD), para avisar.
 OUTLIER_SCORE = 25
 MAX_EXAMPLES = 5
@@ -201,25 +201,15 @@ def check_bars(
         reference.index = pd.Index([pd.Timestamp(item).date() for item in reference.index])
         difference = (last_close / reference.reindex(last_close.index) - 1).dropna()
         report.daily_close_checked = len(difference)
-        daily_range = clean["high"].groupby(day).max() / clean["low"].groupby(day).min() - 1
         apart = difference.abs() > MAX_DAILY_CLOSE_DIFF
-        plausible = difference.abs() <= MAX_CLOSE_DIFF_IN_RANGE * daily_range.reindex(
-            difference.index
-        )
-        volatile = difference[apart & plausible]
-        add(
-            "aviso",
-            "cierre diario",
-            [f"{date} ({value:+.2%})" for date, value in volatile.items()],
-            f"{len(volatile)} sesiones muy volátiles cierran lejos del último precio",
-        )
-        wrong = difference[apart & ~plausible]
-        add(
-            "error",
-            "cierre diario",
-            [f"{date} ({value:+.2%})" for date, value in wrong.items()],
-            f"{len(wrong)} sesiones no cuadran con el cierre diario",
-        )
+        beside = apart.shift(1, fill_value=False) | apart.shift(-1, fill_value=False)
+        isolated = apart & ~beside & (difference.abs() <= MAX_ISOLATED_CLOSE_DIFF)
+        for level, rows, detail in [
+            ("aviso", difference[isolated], "sesiones sueltas cierran lejos del último precio"),
+            ("error", difference[apart & ~isolated], "sesiones no cuadran con el cierre diario"),
+        ]:
+            examples = [f"{date} ({value:+.2%})" for date, value in rows.items()]
+            add(level, "cierre diario", examples, f"{len(rows)} {detail}")
         if len(difference) < len(last_close):
             absent = last_close.index.difference(difference.index)
             add("aviso", "cierre diario", absent, f"{len(absent)} sesiones sin cierre de contraste")
