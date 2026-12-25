@@ -77,6 +77,8 @@ ETFS = {
     "VIXY": Etf("Volatilidad", "volatilidad", 6),
 }
 PAIRS = {"GLD-SLV": ("GLD", "SLV"), "TLT-IEF": ("TLT", "IEF")}
+SPLIT_OFF = {"XLF": "2016-09-19"}
+"""Ese día XLF repartió su parte inmobiliaria (XLRE) y Alpaca no ajusta el salto."""
 SELL_FEE_BPS = 1.0
 """Tasas de venta de una cuenta pequeña, redondeadas al centavo. Se reparten entre dos lados."""
 
@@ -115,6 +117,8 @@ def load_bars(folder: Path, symbols: tuple[str, ...] = tuple(ETFS)) -> dict[str,
         opened = opened.reindex(rows)
         previous = closed.ffill().shift()
         nights[symbol] = opened / previous - 1
+        if symbol in SPLIT_OFF:
+            nights[symbol] = nights[symbol].mask(rows.normalize() == SPLIT_OFF[symbol], 0.0)
         sessions[symbol] = closed / previous - opened / previous
     night, session = pd.DataFrame(nights), pd.DataFrame(sessions)
     started = session.notna().cummax()
