@@ -98,7 +98,7 @@ Acierto equilibrado (33 % es adivinar):
 ### Dirección: no anticipa
 
 Ningún modelo cumple el criterio en ningún horizonte. El acierto de la logística sobre lo que viene va
-del 34 % al 37 %, y sus probabilidades son peores que las frecuencias pasadas. En varios días, tras
+del 34 % al 36 %, y sus probabilidades son peores que las frecuencias pasadas. En varios días, tras
 "alcista" SPY subió de media un 0,8 % en 20 sesiones y tras "bajista", un 0,9 %.
 
 ### Volatilidad: describe y anticipa
