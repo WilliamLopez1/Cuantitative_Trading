@@ -121,8 +121,13 @@ def side_costs(price: float, sells: bool) -> float:
 
 
 def simulate(bars: pd.DataFrame, ind: pd.DataFrame, rule: str, minutes: int) -> pd.DataFrame:
-    """Una fila por operación. El stop se comprueba dentro de cada barra."""
-    signal, origin, leaves = orders(ind, rule)
+    """Una fila por operación, con las señales de una regla."""
+    return execute(bars, ind, orders(ind, rule), minutes)
+
+
+def execute(bars: pd.DataFrame, ind: pd.DataFrame, plan: tuple, minutes: int) -> pd.DataFrame:
+    """Opera un plan (señal, origen, salidas). El stop se comprueba dentro de cada barra."""
+    signal, origin, leaves = plan
     o, h, lo, c = (bars[x].to_numpy(float) for x in ("open", "high", "low", "close"))
     atr, state = ind["atr"].to_numpy(), ind["state"].to_numpy()
     day = bars.index.normalize()
