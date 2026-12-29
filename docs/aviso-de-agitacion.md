@@ -61,3 +61,48 @@ Deben cumplirse en SPY **y** en QQQ. Intervalos del 95 % por bootstrap de bloque
 - **Se cambia el aviso actual** por el modelo con VIX si además tarda de mediana menos que la regla y no da
   más falsas alarmas al año.
 - No son estrategias, así que no suman intentos. Nada desde el 2025-10-29 se usa.
+
+## Resultados
+
+Protocolo en el commit `6e1b569`. SPY desde enero de 2000 (18 inicios) y QQQ desde marzo de 2006 (13
+inicios), hasta el 2025-10-28.
+
+| SPY / QQQ | Regla actual | Regla rápida | VIX | Modelo sin VIX | Modelo con VIX |
+|---|---|---|---|---|---|
+| Antes | 11 / 8 % | 6 / 8 % | 17 / 31 % | 0 / 77 % | 0 / 77 % |
+| A tiempo | 61 / 46 % | 94 / 85 % | 72 / 62 % | 50 / 23 % | 61 / 23 % |
+| Tarde o nunca | 28 / 46 % | 0 / 8 % | 11 / 8 % | 50 / 0 % | 39 / 0 % |
+| Retraso mediano, sesiones | 3 / 4 | 0 / 1 | 0 / 1 | 5,5 / antes | 3 / antes |
+| Caída ya sufrida, mediana | 48 / 63 % | 22 / 48 % | 17 / 20 % | 56 / 0 % | 45 / 0 % |
+| Falsas alarmas al año | 1,5 / 0,9 | 2,9 / 2,0 | 2,6 / 3,8 | 1,5 / 12,3 | 1,2 / 9,4 |
+| Tiempo encendido | 32 / 17 % | 32 / 17 % | 31 / 25 % | 15 / 55 % | 16 / 51 % |
+| p de avisar antes | 0,99 / 0,95 | 1,00 / 0,95 | 0,95 / 0,42 | 1,00 / 0,08 | 1,00 / 0,04 |
+| AUC en calma | 0,65 / 0,67 | 0,68 / 0,69 | 0,75 / 0,67 | 0,65 / 0,72 | 0,70 / 0,74 |
+
+Retraso 0 significa que avisa al cierre de la primera sesión agitada.
+
+- **Ningún aviso se adelanta** en los dos símbolos con más frecuencia que por suerte.
+- **El VIX ayuda en SPY, no demostrado en QQQ.** Sube el AUC en calma 0,059 [0,022; 0,101] en SPY y 0,019
+  [−0,009; 0,051] en QQQ. No cumple el criterio.
+- **No se cambia el aviso actual** por el modelo con VIX.
+- **La regla rápida**, que solo mira precios, es la más regular: avisa en las cinco primeras sesiones, o
+  antes, en 18 de 18 inicios en SPY y 12 de 13 en QQQ. A cambio duplica las falsas alarmas. No tenía un criterio
+  propio, así que es una candidata y no una conclusión.
+
+### Límites
+
+- Son pocos inicios: un solo caso mueve los porcentajes 6 u 8 puntos.
+- Los inicios se eligen tras 20 sesiones en calma, cuando los avisos suelen estar apagados. Eso hace más
+  exigente la comparación con la suerte. El AUC en calma, entre 0,65 y 0,75, muestra que las medidas sí
+  distinguen semanas de más y de menos riesgo, aunque no el día del cambio.
+- Los dos modelos no pasaron el mismo tiempo encendidos que los demás, como se pretendía: al reentrenar
+  cambia su escala. En QQQ avisaban la mitad de los días, así que su 77 % "antes" vale poco.
+- Falsa alarma significa que las 20 sesiones siguientes no fueron agitadas; algunas acompañan sustos cortos.
+- No se probó la curva del VIX (VIX3M) ni el VXN, propio del Nasdaq.
+
+## Reproducir
+
+```bash
+python -m cuantitative_trading.market_type.warning --prices /mnt/project-files/data/daily/yahoo \
+    --vix /mnt/project-files/data/daily/futuros/VIX.parquet --out results/aviso-agitacion
+```
