@@ -104,3 +104,30 @@ posible con 1000 USD), el resultado sin 2008 ni 2020 y el de los días de calma.
 Comprobación previa en 400 mercados inventados sin rebote: con 26 años de datos, cada intervalo queda por encima de
 cero un 4,5 % de las veces, cuando debería ser un 2,5 %. Es algo permisivo; por eso se exigen los dos criterios en
 los dos grupos.
+
+## Resultado de la confirmación
+
+**No confirmado como estrategia; sí se repite como información.** Medias en puntos básicos por operación de 5
+sesiones, con su intervalo del 95 %.
+
+| Grupo | 1. Ganancia neta de la regla | 2. Tras caída menos tras subida | Tras caída | Tras subida |
+|---|---|---|---|---|
+| Sectores | 12,0 [0,5; 23,3] | 30,7 [11,3; 49,7] | 38,3 [14,9; 62,2] | 7,7 [−14,1; 28,8] |
+| Países | 10,5 [−1,2; 22,4] | 29,3 [12,6; 46,3] | 32,7 [6,5; 58,8] | 3,3 [−22,2; 27,0] |
+
+- El criterio 2 se cumple en los dos grupos. El 1 falla en países, por poco, así que la regla no pasa.
+- La regla no supera a comprar siempre: −5,9 [−26,7; 14,5] en sectores y −3,7 [−29,1; 21,9] en países.
+- Tras una subida, lo que sigue no se distingue de cero. **No hay señal para ir en corto.**
+- Suben después el 57 % de las veces tras una caída y el 54 % tras una subida (sectores y países). La diferencia está más
+  en el tamaño del rebote que en la frecuencia; por eso el AUC casi no la ve.
+- Comprar solo tras caídas da 17,0 [4,5; 28,7] y 14,4 [1,9; 26,0], contando como cero los días en efectivo.
+  Es lo que daría comprar siempre (17,9 y 14,2) estando dentro menos tiempo. No era un criterio: es una hipótesis.
+- Sin 2008 ni 2020 el criterio 2 se mantiene. En calma la diferencia es bastante menor (9,2 y 4,9).
+
+Dentro del día, el movimiento de la mañana ordena la tarde en QQQ (AUC 0,554; p de Holm 0,016), pero no en SPY
+(0,513) y no cubre los costos. En los días de calma ordena la tarde en los dos, tampoco con ganancia
+demostrable. El movimiento tras la Fed no sirve (AUC 0,505 y 0,472), aunque con 77 días solo se vería un efecto grande.
+
+Límite: con esta cantidad de datos, en varios días solo se detecta una señal con AUC de unos 0,54 (SPY) o 0,55
+(QQQ). Una ventaja menor puede existir y no verse. Las operaciones de 5 sesiones se solapan; las cifras son medias
+por operación, no el resultado de una cuenta.
