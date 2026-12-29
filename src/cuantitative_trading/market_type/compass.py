@@ -1,6 +1,8 @@
 """Dirección en todo momento. Protocolo: docs/direccion.md
 
-OMP_NUM_THREADS=1 python -m cuantitative_trading.market_type.compass --prices DIR --futures DIR --bars DIR --out DIR
+python -m cuantitative_trading.market_type.compass --prices DIR --futures DIR --bars DIR --out DIR
+
+Ejecutar con OMP_NUM_THREADS=1: los procesos en paralelo compiten si cada uno abre sus hilos.
 """
 
 from __future__ import annotations
