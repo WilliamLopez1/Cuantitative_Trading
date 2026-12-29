@@ -40,3 +40,78 @@ estado, menos el habitual a esa hora, en los 31 ETF y en SPY y QQQ. Error agrupa
 por todas las celdas.
 
 Datos: Alpaca, 5 minutos, del 2016-01-04 al 2025-10-28. El periodo reservado no se lee.
+
+El plan se subió en el commit `880a82e`, antes de la primera ejecución. Después solo se corrigió un fallo: el
+estado quedaba vacío en las primeras barras, sin historia para la media de 50.
+
+## Resultados: 2016 a 2025-10-28, netos de costos
+
+| Regla | QQQ 5 min | SPY 5 min | QQQ 15 min | SPY 15 min |
+|---|---|---|---|---|
+| `combinada` (principal) | 3,1 % | −4,6 % | −2,1 % | −4,4 % |
+| `medias` | −7,3 % | −5,3 % | **10,3 %** | **6,2 %** |
+| `macd` | −20,5 % | −17,3 % | −0,4 % | 0,8 % |
+| `rsi` | −10,2 % | −8,1 % | −3,9 % | −4,7 % |
+| `estocastico` | −18,5 % | −17,4 % | −13,5 % | −9,2 % |
+| `bollinger` | −13,5 % | −15,3 % | −6,9 % | −7,3 % |
+
+**Sobrecompra y sobreventa: descartadas.** Pierden en los ocho casos cada una de las tres, y casi siempre también
+sin costos. En el estudio de señales, ninguna de las 40 combinaciones de señal, estado y plazo se distingue de cero
+tras corregir por su número, ni en SPY y QQQ ni en los 31 ETF. Separar por alcista, bajista o lateral no las arregla.
+
+**`medias` en 15 minutos** es la única que gana en SPY y QQQ a la vez:
+
+| | QQQ | SPY |
+|---|---|---|
+| Anual neto (sin costos) | 10,3 % (14,6 %) | 6,2 % (10,2 %) |
+| Sharpe [95 %] | 0,98 [0,42; 1,53] | 0,83 [0,19; 1,45] |
+| Peor caída | 10,8 % | 17,2 % |
+| Operaciones al año; duración mediana | 228; 135 min | 239; 135 min |
+| Acierto; necesario para empatar | 42,8 %; 38,2 % | 40,9 %; 37,2 % |
+| Ganancia media; pérdida media | 0,61 %; 0,38 % | 0,46 %; 0,27 % |
+| Neto por operación, largos; cortos | 0,052 %; 0,039 % | 0,034 %; 0,019 % |
+| Con el doble; triple de costos | 6,2 %; 2,3 % | 2,5 %; −1,2 % |
+| Una barra más tarde | 7,4 % | 5,1 % |
+
+- **Repetición en los otros 29 ETF:** antes de costos gana en 27, con 0,028 % por operación y t = 5,1 con error
+  agrupado por día. El efecto parece real. Después de costos solo ganan 8, y la media es −0,010 %: en la mayoría
+  de los mercados el costo es mayor que la ventaja. Los que ganan son sobre todo índices y tecnología.
+- **Depende de los años agitados:** 2020 y 2022 dan cerca del 70 % de la suma de QQQ y casi toda la de SPY.
+- **Depende de pocas operaciones:** sin las 20 mejores, QQQ gana 0,013 % por operación y SPY 0,003 %.
+- **Vecinos en 15 minutos:** 12 y 26, 8,9 % en QQQ y 6,3 % en SPY; 7 y 17, 8,8 % y 2,6 %; 5 y 13, 1,1 % y 3,1 %.
+  Con 9 y 21 en 10 minutos, 5,3 % y 1,3 %; en 30, 7,5 % y 4,2 %. Todos ganan. No se cambia la regla por esto.
+- Correlación diaria con momentum VWAP: 0,37 en QQQ y 0,32 en SPY. No es la misma señal, pero ambas siguen
+  tendencias del día.
+
+### Validador, con 249 intentos
+
+| Prueba | Resultado | Criterio | ¿Pasa? |
+|---|---|---|---|
+| SPA de Hansen | p = 0,008 | < 0,05 | Sí |
+| Sharpe deflactado | 0,590 | > 0,95 | No |
+| Sharpe en walk-forward, IC 90 % | 0,56 [0,04; 1,08] | > 0 | Sí |
+
+**Veredicto: no aprobada.** Pasa dos de las tres pruebas. El periodo reservado sigue sin abrirse.
+
+### Con 1000 USD
+
+Cuenta de efectivo, solo la primera señal del día para no usar dinero sin liquidar, y cortos comprando el ETF
+inverso con un costo supuesto de 0,025 % por orden. No se usaron precios de PSQ ni de SH: se supone que copian el
+movimiento contrario.
+
+| | Anual | Sharpe [95 %] | Peor caída | Acierto | Ganancia; pérdida media |
+|---|---|---|---|---|---|
+| QQQ y PSQ | 7,2 % | 0,78 [0,20; 1,33] | 16,3 % | 43,8 % | 6,70; 4,30 USD |
+| SPY y SH | 1,0 % | 0,17 [−0,45; 0,77] | 20,0 % | 40,2 % | 5,00; 3,20 USD |
+
+QQQ comprado y mantenido ganó un 19,6 % anual, con caída del 35,6 %.
+
+**Intentos:** 24 fijados, 12 vecinos y retrasos, y 2 casos con 1000 USD añadidos después: 225 + 38 = **263**. Con
+263 el Sharpe deflactado sería aún algo menor.
+
+## Reproducir
+
+```bash
+python -m cuantitative_trading.backtest.indicators --bars /mnt/project-files/data/bars/alpaca/5m \
+    --others /mnt/project-files/data/bars/alpaca/5m_ajustado --out results/indicadores
+```

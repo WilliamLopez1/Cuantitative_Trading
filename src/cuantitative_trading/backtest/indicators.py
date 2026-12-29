@@ -63,7 +63,8 @@ def indicators(bars: pd.DataFrame) -> pd.DataFrame:
     adx = wilder(100 * (plus - minus).abs() / (plus + minus), 14)
     trend = np.sign(ema(close, 20) - ema(close, 50))
     out["atr"] = atr
-    out["state"] = np.select([adx >= 25, adx < 20], [trend, 0.0], 9.0)
+    # Sin historia para la media de 50 el estado es indefinido.
+    out["state"] = np.select([trend.isna(), adx >= 25, adx < 20], [9.0, trend, 0.0], 9.0)
 
     fast, slow = ema(close, 9), ema(close, 21)
     out["medias"] = crosses(fast, slow)
