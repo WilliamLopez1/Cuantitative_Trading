@@ -1,6 +1,6 @@
 """Dirección en todo momento. Protocolo: docs/direccion.md
 
-python -m cuantitative_trading.market_type.compass --prices DIR --futures DIR --bars DIR --out DIR
+OMP_NUM_THREADS=1 python -m cuantitative_trading.market_type.compass --prices DIR --futures DIR --bars DIR --out DIR
 """
 
 from __future__ import annotations
