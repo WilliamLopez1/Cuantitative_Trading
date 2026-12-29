@@ -101,7 +101,7 @@ ve en el gráfico nace de colocar la señal en un mínimo que solo se conoce des
 | `div_macd` 15 min; 5 min | 2,5 %; −3,0 % | 0,46; −0,38 | −2,3 %; −1,7 % | −0,58; −0,26 |
 
 - **`aprendida` no supera a usar siempre las medias.** En QQQ es peor de forma demostrable (diferencia diaria entre
-  −0,06 % y −0,01 %); en SPY no se distingue. Sus elecciones acaban siendo casi siempre las medias.
+  −0,06 % y −0,01 %); en SPY no se distingue. De sus 22 elecciones, 13 fueron las medias.
 - **`medias_en_tendencia`** gana más por operación (QQQ 0,070 % frente a 0,046 %; SPY 0,039 % frente a 0,027 %), pero
   descarta cuatro de cada cinco operaciones y gana mucho menos al año.
 - **Indicador por contexto:** de 28 combinaciones, la única que resiste la corrección es negativa, el estocástico en
