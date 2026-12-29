@@ -13,6 +13,8 @@ from .filters import HiddenMarkov, Kalman, change_point, standardize
 from .labels import HALF, direction, trend_t, truth
 
 FIRST_TRAIN = 2000
+# scikit-learn 1.10 cambia C por alpha = 1 / C; Python 3.11 se queda en la 1.9.
+PENALTY = {"alpha": 10.0} if "alpha" in LogisticRegression().get_params() else {"C": 0.1}
 MODELS = ["regla", "markov", "kalman", "cambio", "logistica", "arboles"]
 
 
@@ -73,7 +75,7 @@ def classifier(model: str):
             early_stopping=False,
             random_state=0,
         )
-    return make_pipeline(StandardScaler(), LogisticRegression(alpha=10.0, max_iter=1000))
+    return make_pipeline(StandardScaler(), LogisticRegression(**PENALTY, max_iter=1000))
 
 
 def predict_block(
