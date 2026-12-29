@@ -69,7 +69,11 @@ class Setup:
 
 
 def variants() -> list[Setup]:
-    """Fijadas ANTES de ver resultados. La primera es el script tal cual, ejecutado de verdad."""
+    """La primera es el script tal cual, ejecutado de verdad.
+
+    Todas se fijaron ANTES de ver resultados salvo la última, añadida porque la apertura fue
+    la única parte que ganó en QQQ.
+    """
     script = Setup("script")
     small = {"capital": 1_000.0, "leverage": 1.0, "short": False, "fractional": True}
     return [
@@ -78,6 +82,7 @@ def variants() -> list[Setup]:
         replace(script, name="solo_apertura", pullback=False),
         replace(script, name="solo_retroceso", opening=False),
         replace(script, name="posible_con_1000", commission=0.0, **small),
+        replace(script, name="apertura_con_1000", commission=0.0, pullback=False, **small),
     ]
 
 

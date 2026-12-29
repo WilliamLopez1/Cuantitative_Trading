@@ -89,3 +89,7 @@ Reglas, variantes y resultados en [docs/darvas.md](docs/darvas.md). Veredicto: d
 
 Velas elefante, velas con cola y ruptura de la apertura en [docs/velez.md](docs/velez.md). Veredicto:
 descartadas en SPY y QQQ.
+
+El script de TradingView que combina apertura y retroceso está en
+[docs/velez-tradingview.md](docs/velez-tradingview.md). Veredicto: descartado; la parte de apertura en QQQ
+gana, pero no supera la validación.
