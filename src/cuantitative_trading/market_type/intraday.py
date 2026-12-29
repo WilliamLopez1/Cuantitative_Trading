@@ -24,7 +24,7 @@ HOLDOUT_START = "2025-10-29"
 CHECKS = {"10:30": 12, "12:00": 30, "14:00": 54}
 """Hora de consulta y número de barras de 5 minutos ya cerradas."""
 FIRST_TRAIN = 750
-TARGETS = ["now_direction", "next_direction"]
+TARGETS = ["now_direction", "next_direction", "now_volatility", "next_volatility"]
 BLOCK = 5
 
 COMBINED = [
@@ -96,6 +96,8 @@ def session_features(bars: pd.DataFrame, table: pd.DataFrame, closed: int) -> pd
             "efficiency": abs(path[-1]) / np.abs(r).sum() if np.abs(r).sum() else 0.0,
             "range_place": (path[-1] - path.min()) / span if span else 0.5,
             "vol_today": np.log(np.sqrt((past["u"] ** 2).mean()) + 1e-3),
+            "full_vol": np.sqrt((frame["u"] ** 2).mean()),
+            "rest_vol": np.sqrt((rest["u"] ** 2).mean()),
             "full_t": session_t(frame["r"].to_numpy()),
             "rest_t": session_t(rest["r"].to_numpy()),
         }
@@ -119,10 +121,21 @@ def session_features(bars: pd.DataFrame, table: pd.DataFrame, closed: int) -> pd
     out["cp_age"] = table["cp_age"].reindex(out["last_bar"]).to_numpy()
     out["now_direction"] = direction(out.pop("full_t"))
     out["next_direction"] = direction(out.pop("rest_t"))
+    out["vol_rank"] = out["vol_today"].expanding(min_periods=100).rank(pct=True)
+    for target, name in (("now_volatility", "full_vol"), ("next_volatility", "rest_vol")):
+        measured = out.pop(name)
+        # El umbral solo usa sesiones anteriores.
+        usual = measured.expanding(min_periods=100).quantile(0.67).shift(1)
+        out[target] = (measured > usual).astype(float).where(usual.notna())
     return out.dropna()
 
 
-def walk_forward(bars: pd.DataFrame, models: list[str] = MODELS, refit: int = 252) -> dict:
+def walk_forward(
+    bars: pd.DataFrame,
+    models: list[str] = MODELS,
+    targets: list[str] = TARGETS,
+    refit: int = 252,
+) -> dict:
     """Para cada hora de consulta: (probabilidades fuera de muestra, respuestas)."""
     bars = full_sessions(bars)
     table = bar_table(bars)
@@ -142,12 +155,12 @@ def walk_forward(bars: pd.DataFrame, models: list[str] = MODELS, refit: int = 25
             seen = frame.loc[shared[:stop]]
             state = fitted.reindex(seen["last_bar"]).set_index(seen.index)
             seen = seen.join(state)
-            known = seen[TARGETS].iloc[:start]
+            known = seen[targets].iloc[:start]
             parts[name].append(predict_block(seen, known, seen.iloc[start:], models, COLUMNS))
     out = {}
     for name, blocks in parts.items():
         probabilities = pd.concat(blocks).fillna(0.0)
-        answers = features[name].loc[probabilities.index, [*TARGETS, "day_t"]]
+        answers = features[name].loc[probabilities.index, [*targets, "day_t"]]
         out[name] = probabilities, answers.rename(columns={"day_t": "rule_t"})
     return out
 
@@ -165,16 +178,16 @@ def random_signs(bars: pd.DataFrame, seed: int) -> pd.DataFrame:
 
 
 def job(task):
-    symbol, path, models, seed = task
+    symbol, path, models, targets, seed = task
     bars = pd.read_parquet(path)[["open", "close"]]
     bars = bars[bars.index < pd.Timestamp(HOLDOUT_START, tz=bars.index.tz)]
     if seed is not None:
         bars = random_signs(full_sessions(bars), seed)
-    results = walk_forward(bars, models)
+    results = walk_forward(bars, models, targets)
     scores = {
         (name, target): score(probabilities, answers, target, BLOCK)
         for name, (probabilities, answers) in results.items()
-        for target in TARGETS
+        for target in targets
     }
     return symbol, seed, results, pd.concat(scores, names=["check", "target"])
 
@@ -186,11 +199,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--models", nargs="+", default=MODELS)
     parser.add_argument("--shuffles", type=int, default=0, help="controles sin fases por símbolo")
     parser.add_argument("--workers", type=int, default=3)
+    parser.add_argument("--targets", nargs="+", default=TARGETS, choices=TARGETS)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     models = args.models if "regla" in args.models else ["regla", *args.models]
     tasks = [
-        (symbol, args.bars / f"{symbol}.parquet", models, seed)
+        (symbol, args.bars / f"{symbol}.parquet", models, args.targets, seed)
         for seed in [None, *range(args.shuffles)]
         for symbol in args.symbols
     ]
