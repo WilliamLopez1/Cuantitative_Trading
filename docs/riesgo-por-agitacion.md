@@ -51,3 +51,52 @@ Se aplican a cada regla y horizonte por separado, y deben cumplirse en SPY **y**
 - **Mejora la rentabilidad por riesgo:** el intervalo de la diferencia de Sharpe queda por encima de cero.
 - Se adopta si reduce el riesgo y sale gratis. Los umbrales (67, 50 %, 20 sesiones) no se ajustan después.
 - Nada desde el 2025-10-29 se usa.
+
+## Resultados
+
+Protocolo en el commit `510dfe8`. SPY desde febrero de 1995 y QQQ desde marzo de 2001, hasta el
+2025-10-28. Momentum desde 2016.
+
+### Varios días: mejora las peores rachas, pero no cumple todo
+
+"Fija" es la misma inversión media, sin mirar la agitación.
+
+| Regla | Inversión media | Anual (fija) | Sharpe (fija) | Peores rachas (fija) | Mejora, IC 95 % | Caída máxima (fija) | p |
+|---|---|---|---|---|---|---|---|
+| Dos niveles, SPY | 81 % | 9,4 % (10,0 %) | 0,58 (0,53) | −7,1 % (−8,9 %) | [0,7; 3,2] | 40,1 % (48,6 %) | 0,086 |
+| Dos niveles, QQQ | 92 % | 12,1 % (12,4 %) | 0,59 (0,56) | −11,4 % (−12,8 %) | [0,1; 3,1] | 62,4 % (56,8 %) | 0,965 |
+| Gradual, SPY | 81 % | 9,2 % (10,0 %) | 0,58 (0,53) | −7,1 % (−8,9 %) | [0,5; 3,7] | 41,6 % (48,7 %) | 0,119 |
+| Gradual, QQQ | 91 % | 12,1 % (12,4 %) | 0,59 (0,56) | −11,3 % (−12,7 %) | [0,2; 2,8] | 58,7 % (56,3 %) | 0,555 |
+
+- **Reduce el riesgo: no cumple.** Las peores rachas mejoran en ambos símbolos, pero la caída máxima no
+  llega a p < 0,05 en ninguno y en QQQ empeora.
+- **Sale gratis: cumple** en Sharpe. En dinero gana algo menos que la cantidad fija.
+- **Mejora la rentabilidad por riesgo: no cumple.** El intervalo del Sharpe incluye el cero.
+- Con costos de 10 puntos básicos o efectivo al 0 % las conclusiones no cambian.
+
+**Decisión según los criterios: no se adopta.**
+
+### Otros mercados
+
+Las peores rachas mejoran con el intervalo sobre cero en IWM, EFA y EEM con las dos reglas; en GLD y TLT,
+solo con la gradual y por poco. La caída máxima baja con p < 0,05 en IWM, EFA y EEM (por ejemplo, IWM pasa
+de 53 % a 38 %), no en GLD ni TLT. El Sharpe no mejora con claridad en ninguno.
+
+### Dentro del día: sin efecto claro
+
+Ninguna regla mejora las peores rachas con el intervalo sobre cero, en ningún símbolo. "Víspera" en QQQ baja
+la caída máxima de 4,4 % a 3,4 % (p = 0,002), pero en SPY no (p = 0,17). **No se adopta.**
+
+### Por qué falló en QQQ (mirado después, no cambia el veredicto)
+
+La regla compara con la historia del propio ETF, y QQQ nació en 1999. En 2001 toda su historia era muy
+agitada, así que aquella crisis le parecía normal. En los episodios posteriores a 2011 la regla lo hizo mejor.
+Desde 2003 la caída máxima sería de 40 % frente a 50 %. Corregir la regla ahora sería ajustarla a lo ya visto:
+hace falta otra prueba, fijada antes y en mercados que aún no se han mirado.
+
+## Reproducir
+
+```bash
+python -m cuantitative_trading.market_type.sizing --prices /mnt/project-files/data/daily/yahoo \
+    --bars /mnt/project-files/data/bars/alpaca/5m --out results/riesgo-agitacion
+```
