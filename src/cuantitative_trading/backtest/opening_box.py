@@ -79,6 +79,9 @@ RULES = [
 ]
 """Fijadas ANTES de ver resultados. La primera es la principal."""
 
+ILLUSTRATION = [BoxRule(15, "break", 0.25), BoxRule(15, "break", 0.1)]
+"""Añadidas DESPUÉS de ver resultados: enseñan que un objetivo muy cercano sube el acierto."""
+
 
 @dataclass(frozen=True)
 class Session:
@@ -268,7 +271,7 @@ def main(argv: list[str] | None = None) -> None:
         years = len(index) / 252
         held = buy_and_hold(bars, NO_COMMISSION, 100_000.0)
         references[f"{symbol}_buy_and_hold"] = held.set_axis(index)
-        for rule in RULES:
+        for rule in RULES + ILLUSTRATION:
             every = trades(days, rule, NO_COMMISSION)
             details.append(every.assign(symbol=symbol, rule=rule.name))
             # Con 1000 USD no se puede vender en corto: `long` conserva solo las compras.
