@@ -73,3 +73,34 @@ Se cuentan como intentos las señales medidas en dinero: voto y logística en do
 en dos símbolos. Son **10 intentos** (180 + 10 = 190). Nada desde el 2025-10-29 se usa.
 
 [1]: https://www.nber.org/papers/w17653
+
+## Resultado de la primera parte y corrección de la cuenta
+
+Ninguna señal cumple el criterio 1 en SPY y QQQ a la vez: **la dirección no queda demostrada**. La tabla también
+midió en dinero los cinco indicadores sueltos, no solo el voto y la logística. Por eso la cuenta correcta es de
+15 señales en dos símbolos, **30 intentos** y no 10 (180 + 30 = 210).
+
+El rebote no acierta más de lo normal (AUC 0,507 y 0,528), pero gana 21 y 39 puntos básicos netos por operación,
+con el intervalo sobre cero. Se vio después de mirar muchas filas, así que es una pista y no un resultado.
+
+## Confirmación del rebote en otros mercados
+
+Esta sección se escribió y subió antes de calcularla. La regla queda **congelada**: en días agitados del propio
+mercado, comprar si cayó en las últimas 5 sesiones y corto si subió; entrar en la apertura siguiente y salir 5
+sesiones después; 4 puntos básicos por operación.
+
+Mercados: los 9 sectores XL\* y los 17 países EW\*. Ya se usaron para el aviso de dos niveles, pero nunca para
+esta regla. No son independientes de SPY: comparten las mismas crisis. Cada día se promedian los mercados agitados
+de su grupo y se remuestrean bloques de 63 fechas, para no contar 26 veces la misma crisis.
+
+Se confirma solo si en los **dos** grupos el intervalo del 95 % queda por encima de cero en:
+
+1. la ganancia neta media de la regla;
+2. la diferencia entre el rendimiento de 5 sesiones tras una caída y tras una subida.
+
+También se informa, sin ser criterio: ventaja sobre comprar siempre, la versión que solo compra tras caídas (la única
+posible con 1000 USD), el resultado sin 2008 ni 2020 y el de los días de calma. Suma 2 intentos (**212**).
+
+Comprobación previa en 400 mercados inventados sin rebote: con 26 años de datos, cada intervalo queda por encima de
+cero un 4,5 % de las veces, cuando debería ser un 2,5 %. Es algo permisivo; por eso se exigen los dos criterios en
+los dos grupos.
