@@ -35,3 +35,44 @@ Los dos niveles se adoptan **como información**, no como estrategia, si se cump
    alerta desde calma y las 20 sesiones siguientes no son agitadas.
 
 No suma intentos de estrategia. Nada desde el 2025-10-29 se usa.
+
+## Resultados
+
+Protocolo en el commit `f3f91ab`. Sectores desde enero de 2001 y países desde abril de 1998: 435 inicios en
+26 mercados, muchos en las mismas crisis.
+
+| Conjunto de los 26 | Valor | IC 95 % |
+|---|---|---|
+| Avisa en la primera semana o antes, regla actual | 60 % | [52; 69] |
+| Avisa en la primera semana o antes, regla rápida | 94 % | [92; 97] |
+| **Diferencia** | **+34 puntos** | [27; 42] |
+| 20 sesiones siguientes agitadas, tras calma | 11 % | [9; 14] |
+| Tras alerta temprana | 40 % | [34; 46] |
+| Tras confirmado | 60 % | [52; 68] |
+| **Alerta menos calma** | **+29 puntos** | [24; 34] |
+| **Confirmado menos alerta** | **+20 puntos** | [12; 28] |
+
+1. **Llega antes: cumple.** También por separado en los 26 mercados. El retraso mediano baja de 3,5 sesiones
+   a menos de 1.
+2. **Cada nivel dice algo distinto: cumple.** El orden se repite en los 26.
+3. **No cansa: cumple.** 1,9 alertas tempranas falsas al año en el mercado mediano (de 1,0 a 3,0).
+
+**Decisión: se adoptan los dos niveles como información.** Sectores, países y los 7 mercados ya vistos dan
+cifras parecidas.
+
+### Límites
+
+- **No anticipa.** La alerta temprana suele encenderse con los primeros días movidos, no antes.
+- Seis de cada diez alertas tempranas no van seguidas de 20 sesiones agitadas. En torno al 70 % llega a
+  confirmado en ese plazo, aunque sea por poco tiempo.
+- Aquí los porcentajes son probabilidades directas; el 78 % y el 76 % de `tipo-de-mercado.md` son aciertos
+  equilibrados y no se comparan con estos.
+- No dice si el precio subirá o bajará, ni demuestra que operar con el aviso gane dinero.
+- El año reservado sigue sin abrir.
+
+## Reproducir
+
+```bash
+python -m cuantitative_trading.market_type.levels --prices /mnt/project-files/data/daily/yahoo \
+    --out results/aviso-dos-niveles
+```

@@ -132,7 +132,7 @@ def main(argv: list[str] | None = None) -> None:
     joint.to_csv(args.out / "conjunto.csv")
     pd.concat(events, names=["mercado"]).to_csv(args.out / "inicios.csv")
     pd.concat(days, names=["mercado"]).to_parquet(args.out / "dias.parquet")
-    print(table.to_string(float_format="%.2f"))
+    print(table.to_string(float_format="{:.2f}".format))
     print(joint.unstack(0).round(3).to_string())
     print(table.loc[SECTORS + COUNTRIES].drop(columns="desde").astype(float).median().round(3))
 
