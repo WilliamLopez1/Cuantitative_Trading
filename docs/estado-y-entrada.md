@@ -56,3 +56,67 @@ Contextos: señal a favor de la tendencia, en contra, en lateral y en indefinido
 **Criterio:** el validador del proyecto. Además, `aprendida` debe superar al cruce de medias solo en las mismas
 fechas, desde 2019, con intervalo del 95 % de la diferencia sobre cero. Las divergencias se repiten en los otros
 29 ETF.
+
+El plan se subió en el commit `1c55364`, antes de la primera ejecución, y no se cambió nada después.
+
+## Resultados: 2016 a 2025-10-28
+
+### 1. El estado dura, pero no anticipa
+
+| Detector, QQQ | Sigue en tendencia a la hora | A las 2 horas | Lo mismo en mercados barajados, 2 horas | Seguir la tendencia 2 horas |
+|---|---|---|---|---|
+| ADX 60 min | 95 % | 91 % | 91 % | 0,010 % |
+| ADX 15 min | 85 % | 73 % | 74 % | 0,008 % |
+| Choppiness | 52 % | 29 % | 35 % | 0,017 % |
+| Eficiencia | 62 % | 46 % | 44 % | 0,021 % |
+
+- **Hay tiempo de sobra para operar**, pero el estado dura igual en un mercado barajado, donde no hay tendencias que
+  seguir. La duración viene de cómo se calcula el indicador, que mira muchas barras pasadas.
+- **Tras "tendencia" el mercado no va más recto que tras "lateral".** La diferencia de eficiencia en las dos horas
+  siguientes queda entre −0,017 y 0,006 en SPY y QQQ, y en los 31 ETF es cero o ligeramente negativa.
+- Seguir la tendencia detectada da antes de costos, en QQQ, menos que el costo de operar, unos 0,017 %, salvo con la
+  eficiencia, que apenas lo pasa; y está dentro de lo que dan los mercados barajados.
+
+### 2. Divergencias
+
+| SPY y QQQ, 15 minutos, dos horas después | Acierto | Rendimiento medio antes de costos |
+|---|---|---|
+| RSI, en el pivote (imposible) | 77 % | 0,270 % |
+| RSI, al confirmarse | 50 % | 0,023 % (t 1,4) |
+| MACD, en el pivote (imposible) | 76 % | 0,273 % |
+| MACD, al confirmarse | 50 % | 0,025 % (t 1,6) |
+
+En los 31 ETF pasa lo mismo: 76 % y 77 % en el pivote, 50 % al confirmarse, con 0,011 % de media. El acierto que se
+ve en el gráfico nace de colocar la señal en un mínimo que solo se conoce después.
+
+### 3. Reglas, netas de costos
+
+| Regla | QQQ anual | Sharpe | SPY anual | Sharpe |
+|---|---|---|---|---|
+| `aprendida` (principal), desde 2019 | 5,6 % | 0,65 | 5,4 % | 0,79 |
+| Referencia: `medias` sola, desde 2019 | 14,1 % | | 9,2 % | |
+| `medias_en_tendencia` | 2,8 % | 0,63 | 1,5 % | 0,45 |
+| `rsi_en_lateral` | 0,3 % | 0,10 | −1,8 % | −0,61 |
+| `div_rsi` 15 min; 5 min | 2,6 %; −5,5 % | 0,42; −0,64 | 1,1 %; −5,8 % | 0,22; −0,88 |
+| `div_macd` 15 min; 5 min | 2,5 %; −3,0 % | 0,46; −0,38 | −2,3 %; −1,7 % | −0,58; −0,26 |
+
+- **`aprendida` no supera a usar siempre las medias.** En QQQ es peor de forma demostrable (diferencia diaria entre
+  −0,06 % y −0,01 %); en SPY no se distingue. Sus elecciones acaban siendo casi siempre las medias.
+- **`medias_en_tendencia`** gana más por operación (QQQ 0,070 % frente a 0,046 %; SPY 0,039 % frente a 0,027 %), pero
+  descarta cuatro de cada cinco operaciones y gana mucho menos al año.
+- **Indicador por contexto:** de 28 combinaciones, la única que resiste la corrección es negativa, el estocástico en
+  lateral. El RSI en lateral, la pareja de manual, pierde. Las medias son positivas en los cuatro contextos.
+- `div_rsi` a favor de la tendencia da 0,18 % por operación, con 179 operaciones y p corregido de 0,19. En los 29 ETF
+  restantes no destaca. No se sigue: elegirla ahora sería escogerla por haberla visto.
+- **Repetición de las divergencias en los otros 29 ETF:** netas ganan en 5 (15 minutos) y en 2 o 3 (5 minutos).
+
+**Validador, 277 intentos: descartadas.** SPA p = 0,13; Sharpe deflactado 0,20; walk-forward 0,20 [−0,32; 0,68]. El
+periodo reservado sigue sin abrirse. **Intentos: 277.** El cruce de medias de 9 y 21 en 15 minutos, sin filtro, sigue
+siendo la única candidata, no aprobada.
+
+## Reproducir
+
+```bash
+python -m cuantitative_trading.backtest.context --bars /mnt/project-files/data/bars/alpaca/5m \
+    --others /mnt/project-files/data/bars/alpaca/5m_ajustado --out results/estado-y-entrada
+```
