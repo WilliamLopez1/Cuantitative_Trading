@@ -9,10 +9,13 @@ description = "Trading cuantitativo intradía: datos, estrategias y validación"
 requires-python = ">=3.11"
 dependencies = [
     "exchange-calendars>=4.13",
+    "hmmlearn>=0.3.3",
     "numpy>=2.0",
     "pandas>=3.0",
     "pyarrow>=18",
     "requests>=2.32",
+    "scikit-learn>=1.7",
+    "scipy>=1.14",
 ]
 
 [project.optional-dependencies]
