@@ -67,7 +67,7 @@ def slow_state(bars: pd.DataFrame, minutes: int) -> np.ndarray:
 
 
 def slow_view(bars: pd.DataFrame, minutes: int) -> pd.DataFrame:
-    """Estado, ADX y medias de 60 minutos conocidos al cerrar cada barra corta.
+    """Estado, ADX, medias y ATR de 60 minutos conocidos al cerrar cada barra corta.
 
     Las horas empiezan a las 09:30 de cada día; la última barra dura media hora.
     """
@@ -77,14 +77,15 @@ def slow_view(bars: pd.DataFrame, minutes: int) -> pd.DataFrame:
     how = {"open": "first", "high": "max", "low": "min", "close": "last"}
     hours = bars.groupby(keys).agg(how)
     slow = indicators(hours.set_axis(hours.index.get_level_values(0)))
-    slow = slow[["state", "adx", "ema20", "ema50"]].to_numpy()
+    names = ["state", "adx", "ema20", "ema50", "atr"]
+    slow = slow[names].to_numpy()
     number = bars.groupby(keys).ngroup().to_numpy()
     # La hora está cerrada cuando la barra corta es la última de su hora según el reloj.
     end = bars.index.hour * 60 + bars.index.minute + minutes - 570
     finished = (end % 60 == 0) | (end == 390)
     seen = np.where(finished, number, number - 1)
     known = np.where(seen[:, None] >= 0, slow[np.maximum(seen, 0)], np.nan)
-    return pd.DataFrame(known, index=bars.index, columns=["state", "adx", "ema20", "ema50"])
+    return pd.DataFrame(known, index=bars.index, columns=names)
 
 
 def context(side: np.ndarray, state: np.ndarray) -> np.ndarray:
