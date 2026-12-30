@@ -37,9 +37,15 @@ class AlpacaSource:
     delay = pd.Timedelta(minutes=16)
     url = "https://data.alpaca.markets/v2/stocks/bars"
 
-    def __init__(self, session: requests.Session | None = None, feed: str = "sip"):
+    def __init__(
+        self,
+        session: requests.Session | None = None,
+        feed: str = "sip",
+        adjustment: str = "split",
+    ):
         key, secret = os.environ.get("APCA_API_KEY_ID"), os.environ.get("APCA_API_SECRET_KEY")
         self.feed = feed
+        self.adjustment = adjustment
         self.session = session or requests.Session()
         # Sin variables se envía la petición igualmente: en la nube, el proxy añade las claves.
         if key and secret:
@@ -73,7 +79,7 @@ class AlpacaSource:
             "timeframe": timeframe,
             "start": start.isoformat(),
             "end": end.isoformat(),
-            "adjustment": "split",
+            "adjustment": self.adjustment,
             "feed": self.feed,
             "limit": 10_000,
         }
