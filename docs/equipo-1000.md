@@ -62,3 +62,45 @@ Es **candidato** si cumple todo:
 
 **Aprobado para dinero ficticio con prioridad** si además pasa el validador con 283 intentos. En otro caso,
 **descartado**. Se informa de las mezclas para caídas del 10, 15, 20 y 30 %, que no cambian el veredicto.
+
+El plan de arriba se subió en el commit `8923d2c`, antes de la primera ejecución.
+
+## Resultados, sobre el efectivo y después de costos
+
+| Serie | Anual | Sharpe [95 %] | Peor caída | Sharpe del exceso [95 %] |
+|---|---|---|---|---|
+| **`equipo_1000`**, desde 2017 | 5,5 % | 0,87 [0,23; 1,54] | 8,6 % | 0,48 [−0,14; 1,09] |
+| Rotación sola, desde 2017 | 7,1 % | 0,54 | 28,2 % | −0,02 |
+| Rotación sola, desde 2001 | 6,9 % | 0,51 | 28,2 % | 0,03 [−0,34; 0,40] |
+| QQQ comprado, desde 2017 | 18,9 % | 0,87 | 36,3 % | |
+
+| Criterio | Resultado | ¿Cumple? |
+|---|---|---|
+| 1. Exceso con intervalo sobre cero | Desde −0,14 | **No** |
+| 2. Rotación contra 1000 al azar | p = 0,071 | **No** |
+| 3. Dos mitades | 0,74 y 0,20 | Sí |
+| 4. Doble de costos; un día tarde | 0,03; 0,58 | Sí, el primero por muy poco |
+| 5. Sin rotación, el sistema que más dinero aporta | 0,62 | Sí |
+| Validador con 283 intentos | SPA p = 0,115; Sharpe deflactado 0,07 | **No** |
+
+**Veredicto: DESCARTADO.**
+
+- **La mezcla funciona como mezcla.** Los sistemas casi no se parecen (correlaciones entre −0,02 y 0,08, salvo 0,40
+  entre rebote y rotación) y la peor caída es la cuarta parte de la de QQQ.
+- **Lo que falta es ventaja en las piezas.** La rotación gana lo mismo que tener los 28 mercados comprados. El rebote
+  no aporta nada desde 2017 y pasó 746 sesiones apagado.
+- **La parte que supera al mercado viene del cruce 9/21.** Sin él, el Sharpe del exceso baja de 0,48 a 0,05. Es
+  justo la pieza elegida después de ver estos años, la más expuesta al sesgo heredado.
+- Con 283 intentos, probar más variantes sobre 2016 a 2025 ya no puede convencer casi de nada. La evidencia nueva
+  tiene que venir de datos nuevos.
+
+Límites de caída (con la ganancia pasada recortada a la mitad): 10 %, 35 % equipo y el resto en efectivo; 15 %, 55 %;
+20 %, 75 %; 30 %, 85 % equipo y 15 % QQQ fijo. A cinco años, 1000 USD quedarían entre 995 y 1107, 992 y 1173, 987 y
+1241, y 1013 y 1434 USD, sin contar los intereses ni el 10 % de casos de cada extremo.
+
+## Reproducir
+
+```bash
+python -m cuantitative_trading.backtest.cash_team --prices data/daily/yahoo --bars data/bars/alpaca/5m \
+    --crosses results/indicadores/QQQ_1000usd.csv --out results/equipo-1000
+```
