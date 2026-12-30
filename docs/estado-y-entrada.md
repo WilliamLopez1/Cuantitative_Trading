@@ -120,3 +120,9 @@ siendo la única candidata, no aprobada.
 python -m cuantitative_trading.backtest.context --bars /mnt/project-files/data/bars/alpaca/5m \
     --others /mnt/project-files/data/bars/alpaca/5m_ajustado --out results/estado-y-entrada
 ```
+
+## Gráfico del último año
+
+El 2026-12-29 William pidió ver los estados en QQQ con velas de 5 minutos, del 2025-12-30 al 2026-12-29. Muestra solo
+precio, estado, ADX, medias y nivel de agitación. **Los precios y estados de ese tramo del periodo reservado ya se
+han visto**; no se ha calculado en él ninguna señal, acierto ni ganancia. `slow_view()` da los valores de cada vela.
